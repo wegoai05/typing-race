@@ -21,7 +21,7 @@ let cleanup = []; const leave = () => { cleanup.forEach(f => f()); cleanup = [];
 /* ---------- 首頁 ---------- */
 function home() {
   leave(); tab("role", null);
-  app.innerHTML = `<div class="home"><header>${coverArt()}<p class="clk"><span class="num">7:59</span>再一分鐘就上課</p><h1>打字<br>別遲到<em>！</em></h1><p>從校車一路跑到電腦教室，打得越快，越準時到。</p><div class="play1"><button id="solo">開始練習</button><span>自己一個人也能玩，<br>和 41 位電腦同學比一場</span></div></header>
+  app.innerHTML = `<div class="home"><header>${coverArt()}<p class="clk"><span class="num">8:09</span>再一分鐘就上課</p><h1>打字<br>別遲到<em>！</em></h1><p>從校車一路跑到電腦教室，打得越快，越準時到。</p><div class="play1"><button id="solo">開始練習</button><span>自己一個人也能玩，<br>和 41 位電腦同學比一場</span></div></header>
   <div class="doors"><form id="join"><h2>加入比賽</h2><div class="two"><label>房號<input id="jc" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位數" required pattern="[0-9]{4}"></label><label>座號<input id="js" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="07" required pattern="[0-9]{1,2}" title="請填數字"></label><label>姓名<input id="jn" maxlength="9" autocomplete="off" placeholder="小明" required></label><button class="go">出發</button></div></form>
   <div class="alt"><div><h2>老師開房間</h2><p>投影給全班看，學生輸入房號加入</p></div><button id="host">開新房間</button></div>
   <div class="alt look"><div><h2>選造型</h2><p>換角色和代表色</p></div><span class="now">${av(myLook())}</span><button id="skin">打開造型櫃</button></div>
