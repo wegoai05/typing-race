@@ -17,8 +17,8 @@ const win = (x, y, n, w = 9, g = 5, h = 9, c = "#bfe3f5") => Array.from({length:
 const room = (c, inner) => `<path d="M8 70V14h104v56z" fill="${c}"/><path d="M4 14h112V8H4z" fill="#5a4636"/><path d="M14 20h92v50H14z" fill="#fff6df"/>${inner}`;
 const bus = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M2 6q0-6 6-6h68q8 0 10 8l4 18v12H2z" fill="#ffb400" stroke="#15130f" stroke-width="2"/><path d="M2 24h87v4H2z" fill="#1c7c4a"/>${win(8, 7, 5, 11, 3, 11)}<path d="M79 7h3l5 15h-8z" fill="#bfe3f5"/><circle cx="20" cy="38" r="8" fill="#15130f"/><circle cx="70" cy="38" r="8" fill="#15130f"/><circle cx="20" cy="38" r="3" fill="#ccc"/><circle cx="70" cy="38" r="3" fill="#ccc"/></g>`;
 
-// 地圖：依序是起點到終點，圖案畫在 120x70 的框裡
-const stops = [
+// 所有畫好的地點，圖案畫在 120x70 的框裡
+const places = [
   ["校車", bus(14, 24, 1)],
   ["過馬路", `<path d="M0 60h120v10H0z" fill="#55565e"/>${[4, 26, 48, 70, 92].map(x => `<path d="M${x} 60h13l3 10H${x + 3}z" fill="#fff"/>`).join("")}${officer(62, .95)}`],
   ["7-11", `<path d="M10 22h100v48H10z" fill="#fff"/><path d="M6 12h108v5H6z" fill="#f58220"/><path d="M6 17h108v5H6z" fill="#e3261b"/><path d="M6 22h108v5H6z" fill="#128a4b"/><path d="M18 34h34v30H18zM76 34h26v30H76z" fill="#bfe3f5"/><path d="M56 34h16v36H56z" fill="#8fc6e0"/><text x="60" y="9" text-anchor="middle" font-size="11" font-weight="900" fill="#17130c">7-11</text>`],
@@ -35,14 +35,22 @@ const stops = [
   ["電腦教室", room("#2b6cff", `${[20, 44].map(x => `<path d="M${x} 36h20v14H${x}z" fill="#17130c"/><path d="M${x + 2} 38h16v10h-16z" fill="#7fe0ff"/><path d="M${x + 8} 50h4v5h-4z" fill="#17130c"/>`).join("")}<path d="M16 55h52v4H16zM20 59v11M64 59v11" stroke="#a86a35" stroke-width="3"/>${teacher(84, .8)}`)]
 ];
 
+// 這條路線會經過的地點，依序是起點到終點：[站名, 立體場景, 走廊牆壁的兩種顏色]
+// 場景：street 街道、campus 校園、field 操場、climb 上坡、hall 室內走廊。想換地點就改這裡，站名要和上面一樣
+const route = [
+  ["校車", "street"], ["7-11", "street"], ["校門口", "campus"], ["操場", "field"], ["小木屋", "climb"],
+  ["學務處", "hall", ["#a5cfa2", "#99c496"]], ["音樂教室", "hall", ["#ecba74", "#e3ae66"]], ["電腦教室", "hall", ["#6f9dff", "#6390f5"]]
+];
+const stops = route.map(r => places.find(p => p[0] === r[0]));
+
 globalThis.THEME = {
   teacherName: "資訊老師",
   items: {
     banana: {n:"牛奶瓶", d:"滾到前段一位對手腳下，讓他暈頭轉向", hit:"踩到牛奶瓶，滑倒了！"},
-    ink:    {n:"粉筆灰", d:"撒向前五名，糊住他們的畫面", hit:"被撒了粉筆灰，憑手感打下去！"},
-    caps:   {n:"班導點名", d:"前三名有一個單字要全部用大寫打完", hit:"班導點名：「大聲一點！」紫色的單字要全部打大寫"},
+    ink:    {n:"粉筆灰", d:"撒向前面的同學，糊住他們的字", hit:"被撒了粉筆灰，憑手感打下去！"},
+    caps:   {n:"班導點名", d:"前面的同學有一個單字要全部打大寫", hit:"班導點名：「大聲一點！」紫色的單字要全部打大寫"},
     water:  {n:"教官哨子", d:"教官吹哨，前三名立正不能動", hit:"教官吹哨！立正不要動"},
-    rocket: {n:"校車", d:"直接載你衝一段", hit:"搭上校車，衝刺中"},
+    rocket: {n:"校車", d:"自動衝刺 5 秒，手可以休息", hit:"搭上校車，手放鬆休息一下"},
     mush:   {n:"下午的麵包", d:"連打一個字母，邊吃邊衝", hit:"往前衝！"}
   },
   ev: {
@@ -52,9 +60,7 @@ globalThis.THEME = {
   },
   blot: "#e9e5da",
   stops: stops.map(s => s[0]),
-  // 每一站的立體場景：street 街道、campus 校園、field 操場、climb 上坡、hall 室內走廊；wall 是走廊牆壁的兩種顏色
-  env: ["street", "street", "street", "campus", "campus", "field", "climb", "hall", "hall", "hall", "hall", "hall", "hall", "hall"],
-  wall: {7:["#9fc3dd", "#93b8d3"], 8:["#a5cfa2", "#99c496"], 9:["#8f6bb3", "#8360a8"], 10:["#8fd0cb", "#83c5c0"], 11:["#ecba74", "#e3ae66"], 12:["#e6a5bd", "#dc98b1"], 13:["#6f9dff", "#6390f5"]},
+  env: route.map(r => r[1]), wall: route.map(r => r[2]),
   say: {fin:"準時！歡迎來到電腦教室", win:n => `恭喜 ${n} 第一個抵達電腦教室！`}
 };
 const sym = {
