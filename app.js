@@ -117,20 +117,26 @@ function evText(e) {
 // 音效開關。投影和自己練習預設開；學生的電腦預設關，免得整間教室同時響
 const sndKey = (b, key, dflt, after) => { const show = () => { b.textContent = "音樂音效：" + (Sound.on ? "開" : "關"); b.setAttribute("aria-pressed", Sound.on); }; Sound.set((mem(key) ?? dflt) === "1"); show(); b.onclick = () => { mem(key, Sound.set(!Sound.on) ? "1" : "0"); show(); after?.(); }; };
 const at = f => Math.min(STOPS.length - 1, Math.floor(f * (STOPS.length - 1) + 1e-6));
+// 座號：名字裡的第一個數字，照數字大小排；沒寫座號的排最後
+const seat = n => { const m = /\d+/.exec(String(n).normalize("NFKC")); return m ? +m[0] : Infinity; };
+const bySeat = L => L.map((a, i) => [a, seat(a.n), i]).sort((x, y) => x[1] === y[1] ? x[2] - y[2] : x[1] - y[1]).map(x => x[0]);
 function stage(E, root, soloBtn) {
-  root.innerHTML = `<div class="stage"><div class="bar"><div class="num clock"></div><div class="lead"></div>${soloBtn ? `<button id="sw2">回到打字畫面</button>` : `<button id="snd2"></button><button id="end">結束比賽</button>`}</div><div class="map"><div class="ways">${STOPS.map((s, i) => `<div style="left:${100 * i / (STOPS.length - 1)}%">${ico("stop" + i)}<b>${esc(s)}</b></div>`).join("")}<p></p></div></div><div class="track"></div><div class="kerb"></div><div class="tick"></div></div><div class="pop" hidden>${ico("officer")}<b>嗶！</b></div><div class="big num" hidden></div>`;
+  root.innerHTML = `<div class="stage"><div class="bar"><div class="num clock"></div><div class="lead"></div>${soloBtn ? `<button id="sw2">回到打字畫面</button>` : `<button id="snd2"></button><button id="end">結束比賽</button>`}</div><div class="track"></div><div class="kerb"></div><div class="tick"></div></div><div class="pop" hidden>${ico("officer")}<b>嗶！</b></div><div class="big num" hidden></div>`;
   if (soloBtn) $("#sw2", root).onclick = soloBtn; else { $("#end", root).onclick = () => E.finish(); sndKey($("#snd2", root), "sndHost", "1"); }
   const tr = $(".track", root), lanes = new Map(); let sig = "", seen = 0, cd = 9, home3 = 0;
+  // 每一欄最上面是地點，直線往下貫穿所有跑道，位置和角色的跑步距離對齊
+  const head = `<div class="lane hd"><span>名次</span><span>名字</span><div class="run">${STOPS.map((t, i) => { const x = i / (STOPS.length - 1); return `<i class="${i % 2 ? "odd" : ""}" style="left:calc((100% - var(--cw)) * ${x} + var(--cw) / 2);width:${i < STOPS.length - 1 ? `calc((100% - var(--cw)) / ${STOPS.length - 1})` : "0px"}"></i><b style="left:calc((100% - var(--cw)) * ${x} + var(--cw) / 2);width:calc((100% - var(--cw)) / ${STOPS.length - 1} * .74)">${ico("stop" + i)}<span>${esc(t)}</span></b>`; }).join("")}</div></div>`;
   const fit = () => {
-    const n = lanes.size, cols = n > 14 && innerWidth > 800 ? 2 : 1, rows = Math.ceil(n / cols) || 1, h = Math.min(90, (tr.clientHeight - 8) / rows);
-    tr.style.cssText = `grid-template-rows:repeat(${rows},${h}px);grid-template-columns:repeat(${cols},minmax(0,1fr));align-content:center;--f:${Math.max(11, Math.min(30, h * .62))}px;--cw:${Math.max(24, Math.min(110, h * 1.12))}px`;
+    tr.querySelectorAll(".hd").forEach(e => e.remove());
+    const n = lanes.size, cols = n > 14 && innerWidth > 800 ? 2 : 1, rows = Math.ceil(n / cols) || 1, top = Math.max(62, Math.min(104, innerHeight * .095)), h = Math.min(90, (tr.clientHeight - 8 - top) / rows), L = [...tr.children];
+    for (let c = 0; c < cols; c++) L[c * rows]?.insertAdjacentHTML("beforebegin", head);
+    tr.style.cssText = `grid-template-rows:${top}px repeat(${rows},${h}px);grid-template-columns:repeat(${cols},minmax(0,1fr));align-content:start;--f:${Math.max(11, Math.min(30, h * .62))}px;--cw:${Math.max(24, Math.min(110, h * 1.12))}px;--all:${rows * h}px;--top:${top}px`;
   };
   const f = () => {
-    const now = E.net.now(), R = E.ranked(), len = E.st.text.length, s = E.all().map(a => a.id + a.n).join();
-    if (s !== sig) { sig = s; lanes.clear(); tr.innerHTML = E.all().map(laneHTML).join(""); E.all().forEach((a, i) => lanes.set(a.id, tr.children[i])); fit(); }
+    const now = E.net.now(), R = E.ranked(), len = E.st.text.length, A = bySeat(E.all()), s = A.map(a => a.id + a.n + a.c).join();
+    if (s !== sig) { sig = s; lanes.clear(); tr.innerHTML = A.map(laneHTML).join(""); A.forEach((a, i) => lanes.set(a.id, tr.children[i])); fit(); }
     R.forEach((a, i) => { const el = lanes.get(a.id); setLane(el, i + 1, a.p / len, E.flag(a.id, now)); el.classList.toggle("off", !a.on); });
     $(".lead", root).innerHTML = R.slice(0, 3).map((a, i) => `<span><b>${i + 1}</b>${esc(a.n)}</span>`).join("");
-    $(".ways p", root).innerHTML = R.slice(0, 3).reverse().map((a, i, L) => `<span style="left:calc(5vw + (100% - 10vw) * ${a.p / len})">${av(a.c, "car")}<b>${L.length - i}</b></span>`).join("");
     const w = E.ev.find(e => e.k === "water" && now - e.at < 1800); $(".pop", root).hidden = !w;
     $(".clock", root).textContent = mmss(E.st.endAt - Math.max(now, E.st.startAt));
     const b = $(".big", root), c = Math.ceil((E.st.startAt - now) / 1000); b.hidden = c < 0 || now > E.st.startAt + 900; b.textContent = c > 3 ? "預備" : c > 0 ? c : "跑！";
@@ -165,10 +171,16 @@ function results(root, L, {E, me, soloBtn, again}) {
   const top = L.find(a => a.t), P = [L[1], L[0], L[2]].map(a => a ? `<div>${av(a.c)}<br>${esc(a.n)}<p><span class="num">${a.rank}</span>${a.wpm} WPM，正確率 ${a.acc}%</p></div>` : "<div></div>").join("");
   const mine = me && L.find(a => a.id === me);
   root.innerHTML = `<div class="res"><div class="bar"><h2>${mine ? `你是第 ${mine.rank} 名，每分鐘 ${mine.wpm} 個字，正確率 ${mine.acc}%` : "比賽結果"}</h2>${E && !soloBtn ? `<button class="go" id="re">再來一場</button><button id="cp">複製成績</button>` : again ? `<button class="go" id="re">再練一次</button><button id="hm">回首頁</button>` : `<b>等老師開始下一場</b>`}</div><div class="kerb"></div><div class="pod">${P}<aside>${ico("teacher")}<b>${esc(top ? THEME.say.win(top.n) : "上課鐘響了，下次早點到電腦教室！")}</b></aside></div>
-  <div class="list"><div class="hd"><span>名次</span><span>名字</span><span>時間</span><span>WPM</span><span>正確</span></div>${L.map(a => `<div class="${a.id === me ? "me" : ""}"><b class="num">${a.rank}</b><span>${esc(a.n)}</span><span>${a.t ? mmss(a.t) : "跑到 " + a.pct + "%"}</span><span>${a.wpm}</span><span>${a.acc}%</span></div>`).join("")}</div></div>`;
+  <div class="sort" role="group" aria-label="排序"><button type="button" data-s="1">依座號</button><button type="button" data-s="">依名次</button></div><div class="list"></div></div>`;
+  const seats = L.some(a => seat(a.n) < Infinity) && !again; let order = L;
+  const list = on => {
+    order = on ? bySeat(L) : L; root.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-pressed", !!b.dataset.s === on));
+    $(".list", root).innerHTML = `<div class="hd"><span>名次</span><span>名字</span><span>時間</span><span>WPM</span><span>正確</span></div>` + order.map(a => `<div class="${a.id === me ? "me" : ""}${a.rank <= 3 ? " top3" : ""}"><b class="num">${a.rank}</b><span>${esc(a.n)}</span><span>${a.t ? mmss(a.t) : "跑到 " + a.pct + "%"}</span><span>${a.wpm}</span><span>${a.acc}%</span></div>`).join("");
+  };
+  $(".sort", root).hidden = !seats; root.querySelectorAll("[data-s]").forEach(b => b.onclick = () => list(!!b.dataset.s)); list(seats);
   if (E && !soloBtn) {
     $("#re", root).onclick = () => E.lobby();
-    $("#cp", root).onclick = () => { const s = "名次\t名字\t完成時間\tWPM\t正確率\t完成度\n" + L.map(a => [a.rank, a.n, a.t ? mmss(a.t) : "", a.wpm, a.acc + "%", a.pct + "%"].join("\t")).join("\n");
+    $("#cp", root).onclick = () => { const s = "名次\t名字\t完成時間\tWPM\t正確率\t完成度\n" + order.map(a => [a.rank, a.n, a.t ? mmss(a.t) : "", a.wpm, a.acc + "%", a.pct + "%"].join("\t")).join("\n");
       navigator.clipboard.writeText(s).then(() => toast("已複製，可以直接貼到 Excel 或 Google 試算表"), () => toast("瀏覽器不允許複製，請直接選取表格")); };
   } else if (again) { $("#re", root).onclick = again; $("#hm", root).onclick = home; }
 }
@@ -282,8 +294,8 @@ function playView(net, base, name, color, root, o) {
     root.querySelectorAll(".route b[style]").forEach((b, i) => { b.className = i === here ? "here" : i < here ? "past" : ""; b.lastChild.textContent = STOPS[i] + (cnt[i] ? ` ${cnt[i]}人` : ""); });
     if (!$(".after", root).hidden) after();
     if (!n) { $(".tower", root).innerHTML = ""; return; }
-    const near = [k - 2, k - 1, k, k + 1, k + 2].filter(i => i >= 0 && i < n), mid = Math.ceil((n - 1) / 2);
-    $(".tower", root).innerHTML = `<div class="stack2">${L.map((_, i) => `<i class="${i === k ? "me" : st.items && i >= mid ? "z" : ""}"></i>`).join("")}</div><div class="who"><p>${k ? `前面 ${k} 人` : "你是第一名！"}</p>${near.map(i => `<div class="${i === k ? "me" : ""}"><b class="num">${i + 1}</b><span>${esc(who(i)[1])}</span><em>${i === k ? "" : L[i][3] ? "到了" : (d => i < k && d <= 0 ? "快超過了" : i > k && d > 0 ? "追上來了" : d > 0 ? `前 ${d} 字` : d < 0 ? `後 ${-d} 字` : "並排")(L[i][1] - R.pos)}</em></div>`).join("")}<p>${n - 1 - k ? `後面 ${n - 1 - k} 人` : "後面沒有人了，衝啊！"}</p></div>`;
+    const near = [k - 2, k - 1, k, k + 1, k + 2].filter(i => i >= 0 && i < n);
+    $(".tower", root).innerHTML = `<div class="who"><p>${k ? `前面 ${k} 人` : "你是第一名！"}</p>${near.map(i => `<div class="${i === k ? "me" : ""}"><b class="num">${i + 1}</b><span>${esc(who(i)[1])}</span><em>${i === k ? "" : L[i][3] ? "到了" : (d => i < k && d <= 0 ? "快超過了" : i > k && d > 0 ? "追上來了" : d > 0 ? `前 ${d} 字` : d < 0 ? `後 ${-d} 字` : "並排")(L[i][1] - R.pos)}</em></div>`).join("")}<p>${n - 1 - k ? `後面 ${n - 1 - k} 人` : "後面沒有人了，衝啊！"}</p></div>`;
     for (const e of board.ev || []) if (e.i > lastEv) { const first = !lastEv; lastEv = e.i; if (first && net.now() - e.at > 3000) continue;
       if (e.o === me && ["banana", "ink", "caps", "water"].includes(e.k)) hits(e.t);
       if (e.o === me && ["banana", "ink", "caps", "water"].includes(e.k)) flash(ico(e.k) + (e.t.length ? `打中了 ${esc(e.t.join("、"))}！` : `${ITEMS[e.k].n}落空了，對手剛好有保護`), 2200);
