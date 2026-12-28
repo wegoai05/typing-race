@@ -4,8 +4,8 @@ const $ = (s, r = document) => r.querySelector(s), esc = s => String(s).replace(
 const ico = (n, c = "") => `<svg class="${c}" aria-hidden="true"><use href="#${n}"/></svg>`;
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return (s / 60 | 0) + ":" + String(s % 60).padStart(2, "0"); };
 const KIND = {1:"banana", 2:"ink", 3:"caps", 4:"rocket", 5:"mush"};
-// 角色的側面圖。c 含書包顏色和造型，見 skins.js
-const av = (c, cls = "", at = "") => { const [k, s] = Skins.part(c); return `<svg class="${cls} c${k}" ${at}><use href="#car${s || ""}"/></svg>`; };
+// 角色的側面圖。c 含代表色和造型，見 skins.js
+const av = (c, cls = "", at = "") => `<svg class="${cls} c${c | 0}" ${at}><use href="${Skins.href(c)}"/></svg>`;
 const mem = (k, v) => { try { return v === undefined ? localStorage.getItem("tr." + k) : v === null ? localStorage.removeItem("tr." + k) : localStorage.setItem("tr." + k, v); } catch { return null; } };
 const tab = (k, v) => { try { return v === undefined ? sessionStorage.getItem("tr." + k) : v === null ? sessionStorage.removeItem("tr." + k) : sessionStorage.setItem("tr." + k, v); } catch { return null; } };
 let tt; const toast = s => { const t = $("#toast"); t.textContent = s; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 4000); };
@@ -24,7 +24,7 @@ function home() {
   app.innerHTML = `<div class="home"><header>${coverArt()}<p class="clk"><span class="num">7:59</span>再一分鐘就上課</p><h1>打字<br>別遲到<em>！</em></h1><p>從校車一路跑到電腦教室，打得越快，越準時到。</p><div class="play1"><button id="solo">開始練習</button><span>自己一個人也能玩，<br>和 41 位電腦同學比一場</span></div></header>
   <div class="doors"><form id="join"><h2>加入比賽</h2><div class="two"><label>房號<input id="jc" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位數" required pattern="[0-9]{4}"></label><label>座號<input id="js" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="07" required pattern="[0-9]{1,2}" title="請填數字"></label><label>姓名<input id="jn" maxlength="9" autocomplete="off" placeholder="小明" required></label><button class="go">出發</button></div></form>
   <div class="alt"><div><h2>老師開房間</h2><p>投影給全班看，學生輸入房號加入</p></div><button id="host">開新房間</button></div>
-  <div class="alt look"><div><h2>選造型</h2><p>換角色和書包顏色</p></div><span class="now">${av(myLook())}</span><button id="skin">打開造型櫃</button></div>
+  <div class="alt look"><div><h2>選造型</h2><p>換角色和代表色</p></div><span class="now">${av(myLook())}</span><button id="skin">打開造型櫃</button></div>
   ${FIREBASE_CONFIG ? "" : `<p class="note">這是試玩版，不能跨電腦連線。按「開始練習」可以看到學生和投影兩種畫面。</p>`}</div></div>`;
   $("#jc").value = /^#\d{4}$/.test(location.hash) ? location.hash.slice(1) : ""; const old = /^(\d{1,2})\s+(.+)$/.exec(mem("name") || ""); $("#js").value = old ? old[1] : ""; $("#jn").value = old ? old[2] : mem("name") || "";
   for (const i of [$("#jc"), $("#js")]) i.oninput = i.onchange = e => { if (e.isComposing) return; const v = i.value.normalize("NFKC"); if (v !== i.value) i.value = v; };      // 輸入法打出的全形數字也收
@@ -32,7 +32,7 @@ function home() {
     try { await join(await online(), $("#jc").value, n); } catch (x) { fail(x); b.disabled = false; } };
   $("#host").onclick = async e => { e.target.disabled = true; try { await hostRoom(await online()); } catch (x) { fail(x); e.target.disabled = false; } };
   $("#solo").onclick = solo;
-  $("#skin").onclick = () => { const b = document.createElement("div"); b.className = "dress"; b.innerHTML = `<div><h2>選造型</h2><div class="mycar">${av(myLook())}</div><div class="wdr"></div><button class="go">好了</button></div>`; app.append(b); wardrobe($(".wdr", b), () => $(".mycar", b).innerHTML = av(myLook())); $(".go", b).onclick = () => { b.remove(); $(".look .now").innerHTML = av(myLook()); }; };
+  $("#skin").onclick = () => { const b = document.createElement("div"); b.className = "dress"; b.innerHTML = `<div><h2>選造型</h2><div class="mycar">${both(myLook())}</div><div class="wdr"></div><button class="go">好了</button></div>`; app.append(b); wardrobe($(".wdr", b), () => $(".mycar", b).innerHTML = both(myLook())); $(".go", b).onclick = () => { b.remove(); $(".look .now").innerHTML = av(myLook()); }; };
 }
 const fail = x => { console.error(x); toast(x.user || (/quota|too-many/i.test(x.code || "") ? "短時間內新加入的電腦太多，請稍後再試" : "連不上伺服器，請檢查網路後再試一次")); };
 const oops = s => Object.assign(new Error(s), {user:s});
@@ -152,19 +152,22 @@ function stage(E, root, soloBtn) {
 }
 
 /* ---------- 造型 ---------- */
-function myLook() {      // 目前選的書包顏色和造型
+function myLook() {      // 目前選的代表色和造型
   let c = mem("color"); if (c === null || c === undefined || !(+c >= 0 && +c < 10)) { c = Math.random() * 10 | 0; mem("color", c); }
   const k = +(mem("skin") || 0); return Skins.join(+c | 0, Skins.list[k] ? k : 0);
 }
-// 造型櫃：選造型和書包顏色
+// 造型櫃：選造型和代表色
 function wardrobe(el, change) {
   const [c, k] = Skins.part(myLook());
   el.innerHTML = `<div class="skins">${Skins.list.map((s, i) => `<button type="button" data-k="${i}" aria-pressed="${i === k}">${av(Skins.join(c, i))}<span>${s ? s.n : "同學"}</span></button>`).join("")}</div>
-  <div class="cols">${Array.from({length:10}, (_, i) => `<button type="button" class="c${i}" data-c="${i}" aria-label="書包顏色 ${i + 1}" aria-pressed="${i === c}"></button>`).join("")}</div>`;
+  <div class="cols">${Array.from({length:10}, (_, i) => `<button type="button" class="c${i}" data-c="${i}" aria-label="代表色 ${i + 1}" aria-pressed="${i === c}"></button>`).join("")}</div>`;
   const pick = (key, v) => { mem(key, v); wardrobe(el, change); change(); };
   el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => pick("skin", b.dataset.k));
   el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => pick("color", b.dataset.c));
 }
+
+// 正面看到的側面，加上比賽中自己看到的背影
+const both = c => `${av(c)}<svg viewBox="${Skins.BOX}">${Scene.runner(c, "stand", 1)}</svg>`;
 
 /* ---------- 成績 ---------- */
 function results(root, L, {E, me, soloBtn, again}) {
@@ -219,8 +222,8 @@ function playView(net, base, name, color, root, o) {
 
   const wear = () => { color = myLook(); net.set(`${base}/players/${me}`, {n:name, c:color, on:true}); net.drop(`${base}/players/${me}`, {n:name, c:color, on:false}); };      // 換造型，讓全班都看到
   function lobby() {
-    root.innerHTML = `<div class="wait"><h2>${esc(name)}，準備好了</h2><div class="mycar">${av(color)}</div><div class="wdr"></div><p id="many"></p><p>${TOUCH ? "等老師開始。" : "把輸入法切到英文，手指放在 F 和 J 上，等老師開始。"}</p><button class="txt" id="out">離開房間</button></div>`;
-    wardrobe($(".wdr", root), () => { wear(); $(".mycar", root).innerHTML = av(color); });
+    root.innerHTML = `<div class="wait"><h2>${esc(name)}，準備好了</h2><div class="mycar">${both(color)}</div><div class="wdr"></div><p id="many"></p><p>${TOUCH ? "等老師開始。" : "把輸入法切到英文，手指放在 F 和 J 上，等老師開始。"}</p><button class="txt" id="out">離開房間</button></div>`;
+    wardrobe($(".wdr", root), () => { wear(); $(".mycar", root).innerHTML = both(color); });
     $("#out", root).onclick = o.exit; many();
   }
   const many = () => { const p = $("#many", root); if (p) p.textContent = `房間裡有 ${ro.length} 位同學`; };

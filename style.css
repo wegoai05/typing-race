@@ -238,7 +238,7 @@ kbd{font:700 15px var(--mono);background:#fff;color:var(--ink);border:2px solid 
 .lane.hd{border:0;position:relative}.lane.hd .run{border:0;margin-right:12px}
 .hd .run i{position:absolute;top:var(--top);height:var(--all);border-left:2px dashed #ffffff8c}.hd .run i.odd{background:#ffffff12}
 .hd .run b{position:absolute;top:4px;bottom:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;font-size:clamp(11px,.78vw,15px);line-height:1.6;color:#fff;text-shadow:0 1px 3px #5a1f1a}.hd .run b{justify-content:flex-end}.hd .run b svg{width:100%;min-height:0;max-height:calc(100% - 1.4em);aspect-ratio:12/7;background:linear-gradient(#8fb0d3,#ffd9a0);border:2px solid #fff3dc;border-radius:8px}
-.hd .run b:last-of-type{transform:translateX(calc(-100% + var(--cw)/2 + 8px))}.hd .run b span{white-space:nowrap}.hd>span{align-self:end;font-size:clamp(11px,.78vw,15px);line-height:1.6;color:#ffe2b0;text-align:center;white-space:nowrap}.hd>span+span{text-align:left}
+.hd .run b:last-of-type{transform:translateX(calc(-100% + var(--cw)/2 + 8px))}.hd .run b span{white-space:nowrap}.lane.hd>span{align-self:end;font-size:clamp(11px,.78vw,15px);line-height:1.6;color:#ffe2b0;text-align:center;white-space:nowrap}.lane.hd>span+span{text-align:left}
 .lane:not(.hd) .r{background:#2a103059;border-radius:6px;margin-right:8px;padding-block:.12em}
 .mv{z-index:1}
 /* 成績排序 */
@@ -251,3 +251,7 @@ kbd{font:700 15px var(--mono);background:#fff;color:var(--ink);border:2px solid 
 .home .doors{grid-template-columns:1.9fr 1fr 1fr}.home .doors .two{grid-template-columns:1fr .7fr 1.3fr auto}
 .look{grid-template-columns:1fr auto;align-items:center}.look button{grid-column:1/-1}.look .now svg{width:52px;height:52px;display:block}
 @media(max-width:900px){.home .doors{grid-template-columns:1fr}.home .doors .two{grid-template-columns:1fr .8fr 1.3fr}}
+
+/* 造型：側面和背影並排 */
+.wait .mycar{padding:14px 26px}
+.dress .mycar,.wait .mycar{display:flex;justify-content:center;align-items:flex-end;gap:18px;width:auto;aspect-ratio:auto;height:clamp(110px,20vh,170px)}.dress .mycar svg,.wait .mycar svg{width:auto;height:100%;aspect-ratio:.84}.dress .mycar svg+svg,.wait .mycar svg+svg{aspect-ratio:88/116}

@@ -16,8 +16,8 @@ const mix = (c, f, t) => { const n = Math.round(t * 16), k = c + f + n; return m
 const COL = ["#ff4d3d", "#3d9bff", "#ffd21f", "#2fbf70", "#ff8a1f", "#b56bf0", "#f4f4f4", "#ff7ab8", "#22c9c9", "#a5d32a"], HAIR = ["#1f1a1a", "#3a241a", "#2b211c", "#4a2f1d"];
 const SKIN = "#f2c39b", NAVY = "#24304f", L = 'stroke="#15130f" stroke-width="1.6" stroke-linejoin="round"';
 // 學生背影。f：0 到 3 是跑步的四格，jump 跳、slide 滑、ride 滑板、stand 站著
-function runner(id, f) {
-  const [c, skin] = globalThis.Skins ? Skins.part(id) : [id, 0], A = skin ? Skins.list[skin] : null, SKIN = A ? A.leg : "#f2c39b";
+function runner(id, f, big) {      // big：比賽中用大頭比例，和其他造型一致
+  const [c, skin] = globalThis.Skins ? Skins.part(id) : [id, 0]; if (skin && Skins.list[skin]) return Skins.list[skin].back(f, COL[c]);
   const hair = HAIR[c % 4], tail = c % 2, sw = {0:-3, 1:0, 2:3, 3:0}[f] || 0;
   const down = x => `<path d="M${x - 4} 62h8l-1 26h-6z" fill="${SKIN}" ${L}/><path d="M${x - 5} 82h9v6h-9z" fill="#fff" ${L}/><path d="M${x - 6} 87h11v7h-11z" fill="${COL[c]}" ${L}/>`;
   const up = x => `<path d="M${x - 5} 62h10v13h-10z" fill="${SKIN}" ${L}/><path d="M${x - 6} 70h12v14q-6 5-12 0z" fill="#fff" ${L}/><path d="M${x - 4} 73h8v9q-4 3-8 0z" fill="${COL[c]}"/>`;
@@ -25,7 +25,7 @@ function runner(id, f) {
   const legs = f === 0 ? down(26) + up(39) : f === 2 ? up(25) + down(38) : f === "jump" ? up(23) + up(41) : f === "ride" || f === "stand" ? down(25) + down(39) : down(28) + up(37);
   const arms = f === "jump" || f === "ride" ? arm(-1, 1) + arm(1, 1) : f === "stand" ? arm(-1, 0) + arm(1, 0) : f === 0 ? arm(-1, 1) + arm(1, 0) : f === 2 ? arm(-1, 0) + arm(1, 1) : arm(-1, 0) + arm(1, 0);
   return `${legs}<path d="M19 54h26l2 13H33l-1-3-1 3H17z" fill="${NAVY}" ${L}/>${arms}<path d="M19 34q13-6 26 0v23H19z" fill="#fff" ${L}/><rect x="17" y="31" width="30" height="27" rx="7" fill="${COL[c]}" ${L}/><path d="M22 45h20v10H22z" fill="#0002" ${L}/><path d="M28 28h8v5h-8z" fill="none" ${L}/><path d="M29 48h6" stroke="#fff" stroke-width="2"/>
-  ${A ? A.tail + A.back : `<circle cx="19" cy="18" r="3" fill="${SKIN}" ${L}/><circle cx="45" cy="18" r="3" fill="${SKIN}" ${L}/><circle cx="32" cy="16" r="13" fill="${hair}" ${L}/><path d="M24 26q8 5 16 0v4q-8 3-16 0z" fill="${SKIN}"/><path d="M25 8q6-4 12-1" stroke="#fff5" stroke-width="2.5" fill="none" stroke-linecap="round"/>${tail ? `<path d="M${32 + sw} 12q${7 + sw} 12 ${sw} 24q-8-8-6-24z" fill="${hair}" ${L}/><circle cx="32" cy="12" r="3.5" fill="${COL[c]}" ${L}/>` : `<path d="M30 3l3-3 1 4 4-2-1 4z" fill="${hair}"/>`}`}`;
+  <g transform="${big ? "translate(32 30) scale(1.36) translate(-32 -30)" : ""}"><circle cx="19" cy="18" r="3" fill="${SKIN}" ${L}/><circle cx="45" cy="18" r="3" fill="${SKIN}" ${L}/><circle cx="32" cy="16" r="13" fill="${hair}" ${L}/><path d="M24 26q8 5 16 0v4q-8 3-16 0z" fill="${SKIN}"/><path d="M25 8q6-4 12-1" stroke="#fff5" stroke-width="2.5" fill="none" stroke-linecap="round"/>${tail ? `<path d="M${32 + sw} 12q${7 + sw} 12 ${sw} 24q-8-8-6-24z" fill="${hair}" ${L}/><circle cx="32" cy="12" r="3.5" fill="${COL[c]}" ${L}/>` : `<path d="M30 3l3-3 1 4 4-2-1 4z" fill="${hair}"/>`}</g>`;
 }
 const ART = {
   tree: ["0 0 104 122", `<path d="M48 120l2-50h6l2 50z" fill="#3b2a35"/><g fill="#41714a"><circle cx="53" cy="42" r="36"/><circle cx="27" cy="62" r="25"/><circle cx="78" cy="64" r="25"/></g><path d="M27 62a25 25 0 0 0 50 14 25 25 0 0 0 25-12 25 25 0 0 1-49 14A25 25 0 0 1 2 62a25 25 0 0 0 25 25z" fill="#2c5442"/><path d="M28 18a36 36 0 0 1 58 10q-20-10-30 6-14-16-28-16zM6 50a25 25 0 0 1 20-13q-4 12-20 13z" fill="#93b05c"/>`],
@@ -61,7 +61,7 @@ function pic(id, box, body, size = 260, lit = 0) {
   const o = pics[id] = {r:h / w, ok:false}; i.onload = () => { const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; c.getContext("2d").drawImage(i, 0, 0); if (lit) light(c, lit); o.c = c; o.ok = true; }; return o;
 }
 const LIT = {tree:.9, lamp:.4, bus:.6, cone:.7, bags:.7, pail:.7, chair:.7, bar:.4};
-const art = n => pics[n] || pic(n, ...(ART[n] || THEME.art[n]), /^stop/.test(n) ? 520 : 300, LIT[n] || (/^stop/.test(n) ? .75 : 0)), man = (c, f) => pics["m" + c + f] || pic("m" + c + f, c % 1 ? "0 -20 64 116" : "0 0 64 96", runner(c, f), c % 1 ? 460 : 380, .6);
+const art = n => pics[n] || pic(n, ...(ART[n] || THEME.art[n]), /^stop/.test(n) ? 520 : 300, LIT[n] || (/^stop/.test(n) ? .75 : 0)), man = (c, f) => { let o = pics["m" + c + f]; if (!o) { o = pic("m" + c + f, c % 1 ? Skins.BOX : "0 -14 64 110", runner(c, f, 1), c % 1 ? 460 : 430, .4); o.s = c % 1 ? Skins.K : 1; } return o; };      // s：畫布比一般同學寬多少
 const back = n => pics["back" + n] || pic("back" + n, ...BACK[n], n === "main" ? 900 : 1600);
 // 太陽光暈先畫成小圖再放大，比每一格重算漸層省力
 const glows = [], glow = n => glows[n] || (glows[n] = (() => {
@@ -199,7 +199,7 @@ class Scene {
       else if (f.k === "throw") { const [x, y, k] = P(me + 2 + f.t * 120, 0, 1.5 + Math.sin(f.t * 3.9) * 4), i = art(f.i), z = Math.max(14, 1.8 * k); if (i.ok) { g.save(); g.translate(x, y); g.rotate(f.t * 9); g.drawImage(i.c, -z / 2, -z / 2, z, z * i.r); g.restore(); } }
     }
     this.knock = this.knock.filter(o => (o.t += dt) < .9);      // 被撞飛的同學，轉著圈往兩旁飛出去
-    for (const o of this.knock) { const d = o.x < 0 ? -1 : 1, [x, y, k] = P(me + 1.5 + o.t * 9, o.x + d * o.t * 9, 5.5 * o.t * (1.5 - o.t)), i = man(o.c, "jump"), v = 1.4 * k; if (i.ok) { g.save(); g.translate(x, y - v * .7); g.rotate(d * o.t * 13); g.drawImage(i.c, -v / 2, -v * i.r / 2, v, v * i.r); g.restore(); } }
+    for (const o of this.knock) { const d = o.x < 0 ? -1 : 1, [x, y, k] = P(me + 1.5 + o.t * 9, o.x + d * o.t * 9, 5.5 * o.t * (1.5 - o.t)), i = man(o.c, "jump"), v = 1.4 * k * i.s; if (i.ok) { g.save(); g.translate(x, y - v * .7); g.rotate(d * o.t * 13); g.drawImage(i.c, -v / 2, -v * i.r / 2, v, v * i.r); g.restore(); } }
   }
   self(g, P, now, s, {me, mv, fever, boost, rush, still, H}) {
     const [mx, gy, k] = P(me), w = 1.5 * k, up = mv && !mv.o.hi ? mv.h * 1.25 * k : 0, low = mv && mv.o.hi && !fever ? mv.h : 0;
@@ -217,7 +217,7 @@ class Scene {
     if (s.spin) { g.rotate(-1.35); g.translate(-w * .1, w * .5); } else g.rotate((this.hurt ? Math.sin(now / 25) * .18 : 0) + (still ? 0 : (this.X(me + 25) - this.X(me) - (this.X(me + 1) - this.X(me)) * 25) * -.008 * rush));
     g.scale(1, 1 - .5 * low);
     if (fever) { const b = art("board"); if (b.ok) g.drawImage(b.c, -w * .5, -w * .2, w, w * b.r); g.translate(0, -w * .16); }
-    g.drawImage(o.c, -w / 2, -w * o.r, w, w * o.r); g.restore();
+    g.drawImage(o.c, -w * o.s / 2, -w * o.s * o.r, w * o.s, w * o.s * o.r); g.restore();
     if (s.spin) for (let i = 0; i < 4; i++) { const a = now / 200 + i * 1.57; g.fillStyle = "#ffcb05"; g.font = `${w * .3}px sans-serif`; g.fillText("★", mx - w * .7 + Math.cos(a) * w * .35, gy - w * .75 + Math.sin(a) * w * .12); }
   }
   sprite(g, p, P, now, s, W, me) {
@@ -237,7 +237,7 @@ class Scene {
       const on = s.eligible && !s.hold, [x, y, k] = P(p.z, p.x, .4 + Math.sin(now / 250 + p.x) * .15), w = 1.7 * k; if (on) { g.fillStyle = "#fff6"; g.beginPath(); g.arc(x, y - w / 2, w * .85, 0, 7); g.fill(); } g.save(); g.globalAlpha = on ? 1 : .2; put(art("box"), x, y, w); g.restore();
     } else if (p.car) {
       const c = p.car, [x, y, k] = P(p.z, c.x), w = 1.35 * k, m = c.flag === 1 ? null : this.move(p.z), up = m && !m.o.hi ? m.h * 1.1 * k : 0, run = Math.abs(c.sp) > .3; this.shade(g, x, y, w * (c.flag === 4 ? 1.3 : .6), w * .8, .3);
-      if (c.flag === 4) put(art("bus"), x, y, 2.2 * k); else { const o = man(c.color, up > .15 * k ? "jump" : run ? Math.floor(c.p * 2.2 + c.ph) & 3 : "stand"); if (c.flag === 1 && o.ok) { g.save(); g.translate(x, y); g.rotate(-1.35); g.drawImage(o.c, -w / 2, -w * o.r + w * .5, w, w * o.r); g.restore(); } else put(o, x, y - up, w); }
+      if (c.flag === 4) put(art("bus"), x, y, 2.2 * k); else { const o = man(c.color, up > .15 * k ? "jump" : run ? Math.floor(c.p * 2.2 + c.ph) & 3 : "stand"), w1 = w * o.s; if (c.flag === 1 && o.ok) { g.save(); g.translate(x, y); g.rotate(-1.35); g.drawImage(o.c, -w1 / 2, -w1 * o.r + w * .5, w1, w1 * o.r); g.restore(); } else put(o, x, y - up, w1); }
       if (c.flag > 1 && c.flag !== 4) put(art(["", "", "ink", "caps", "", "mush"][c.flag]), x, y - w * 1.5 - up, w * .7);
       const aim = c === this.next; if (k > 3) this.tags.unshift(() => { const fs = aim ? 21 : Math.max(14, Math.min(19, k * .3)), t = aim ? `▼ ${c.name}，差 ${Math.max(1, Math.round(c.p - this.pos))} 字` : `${c.rank} ${c.name}`; g.font = `700 ${fs}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; g.textAlign = "center"; const tw = g.measureText(t).width / 2 + 4, ty = y - up - w * (c.flag > 1 ? 2.3 : 1.6); if (!aim && this.used.some(u => Math.abs(u[0] - x) < u[2] + tw && Math.abs(u[1] - ty) < 20)) return; this.used.push([x, ty, tw]); g.lineWidth = 4; g.strokeStyle = "#14264a"; g.lineJoin = "round"; g.strokeText(t, x, ty); g.fillStyle = aim ? "#ffcb05" : "#fff"; g.fillText(t, x, ty); }); if (aim && k > 3) this.tags[0].aim = 1;
     } else { const [x, y, k] = P(p.z, p.x); if (p.a === "tree") this.shade(g, x, y, .5 * k, 2.2 * k, .2); put(art(p.a), x, y, p.w * k * (p.a === "tree" ? 1.25 : 1)); }
