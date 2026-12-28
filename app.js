@@ -31,7 +31,7 @@ function home() {
     try { await join(await online(), $("#jc").value, n); } catch (x) { fail(x); b.disabled = false; } };
   $("#host").onclick = async e => { e.target.disabled = true; try { await hostRoom(await online()); } catch (x) { fail(x); e.target.disabled = false; } };
   $("#solo").onclick = solo;
-  $("#skin").onclick = () => { const n = $("#jn").value.trim() || mem("name") || "", b = document.createElement("div"); b.className = "prize"; b.innerHTML = `<div><h2>選造型</h2><div class="mycar">${av(myLook())}</div><div class="wdr"></div><button class="go">好了</button></div>`; app.append(b); wardrobe($(".wdr", b), n, () => $(".mycar", b).innerHTML = av(myLook())); $(".go", b).onclick = () => b.remove(); };
+  $("#skin").onclick = () => { const b = document.createElement("div"); b.className = "dress"; b.innerHTML = `<div><h2>選造型</h2><div class="mycar">${av(myLook())}</div><div class="wdr"></div><button class="go">好了</button></div>`; app.append(b); wardrobe($(".wdr", b), () => $(".mycar", b).innerHTML = av(myLook())); $(".go", b).onclick = () => b.remove(); };
 }
 const fail = x => { console.error(x); toast(x.user || (/quota|too-many/i.test(x.code || "") ? "短時間內新加入的電腦太多，請稍後再試" : "連不上伺服器，請檢查網路後再試一次")); };
 const oops = s => Object.assign(new Error(s), {user:s});
@@ -144,34 +144,19 @@ function stage(E, root, soloBtn) {
   f(); addEventListener("resize", fit); cleanup.push(() => removeEventListener("resize", fit)); if (!soloBtn) cleanup.push(() => Sound.music(false)); return setInterval(f, 250);
 }
 
-/* ---------- 獎勵造型 ---------- */
-const owned = () => +(mem("skins") || 0) & 255, spare = () => Math.min(+(mem("spare") || 0), Skins.N - [...owned().toString(2)].filter(b => b === "1").length);
-const has = k => !k || owned() >> k - 1 & 1;
+/* ---------- 造型 ---------- */
 function myLook() {      // 目前選的書包顏色和造型
   let c = mem("color"); if (c === null || c === undefined || !(+c >= 0 && +c < 10)) { c = Math.random() * 10 | 0; mem("color", c); }
-  const k = +(mem("skin") || 0); return Skins.join(+c | 0, has(k) ? k : 0);
+  const k = +(mem("skin") || 0); return Skins.join(+c | 0, Skins.list[k] ? k : 0);
 }
-// 造型櫃：選書包顏色和造型。還有獎勵可挑時，點沒有的造型就能帶走
-function wardrobe(el, name, change, prize) {
-  const draw = () => {
-    const [c, k] = Skins.part(myLook()), n = spare(), code = owned() ? Skins.encode(owned(), Skins.seat(name)) : "";
-    el.innerHTML = `<p class="tip">${n ? `恭喜進入前三名！可以挑 ${n} 個造型帶走` : owned() ? "點一下換上造型" : "得到前三名，就能解鎖一個造型"}</p>
-    <div class="skins">${Skins.list.map((s, i) => { const ok = has(i); return `<button type="button" data-k="${i}" aria-pressed="${i === k}" class="${ok ? "" : n ? "pick" : "lock"}" ${ok || n ? "" : "disabled"}>${av(Skins.join(c, i))}<span>${s ? s.n : "同學"}</span></button>`; }).join("")}</div>
-    ${prize ? "" : `<div class="cols">${Array.from({length:10}, (_, i) => `<button type="button" class="c${i}" data-c="${i}" aria-label="書包顏色 ${i + 1}" aria-pressed="${i === c}"></button>`).join("")}</div>`}
-    ${code ? `<p class="codeline">造型代碼 <b class="mono">${code}</b><br><small>抄下來，換電腦時用${Skins.seat(name) ? `座號 ${Skins.seat(name)} ` : "這組代碼"}就能取回</small></p>` : ""}
-    ${prize ? "" : `<form class="redeem"><input maxlength="8" autocomplete="off" autocapitalize="characters" aria-label="造型代碼" placeholder="輸入造型代碼"><button>取回造型</button></form>`}`;
-    el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
-      const i = +b.dataset.k; if (!has(i)) { if (!spare()) return; mem("skins", owned() | 1 << i - 1); mem("spare", Math.max(0, +(mem("spare") || 0) - 1)); toast(`得到新造型：${Skins.list[i].n}！`); Sound.play("item"); }
-      mem("skin", i); draw(); change?.();
-    });
-    el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { mem("color", b.dataset.c); draw(); change?.(); });
-    const f = $(".redeem", el); if (f) f.onsubmit = e => {
-      e.preventDefault(); const r = Skins.decode($("input", f).value), me = Skins.seat(name);
-      if (!r) return toast("代碼不對，請再檢查一次"); if (r.seat && r.seat !== me) return toast(`這是 ${r.seat} 號的代碼，名字要填同一個座號才能取回`);
-      mem("skins", owned() | r.mask); toast("造型取回來了！"); draw(); change?.();
-    };
-  };
-  draw();
+// 造型櫃：選造型和書包顏色
+function wardrobe(el, change) {
+  const [c, k] = Skins.part(myLook());
+  el.innerHTML = `<div class="skins">${Skins.list.map((s, i) => `<button type="button" data-k="${i}" aria-pressed="${i === k}">${av(Skins.join(c, i))}<span>${s ? s.n : "同學"}</span></button>`).join("")}</div>
+  <div class="cols">${Array.from({length:10}, (_, i) => `<button type="button" class="c${i}" data-c="${i}" aria-label="書包顏色 ${i + 1}" aria-pressed="${i === c}"></button>`).join("")}</div>`;
+  const pick = (key, v) => { mem(key, v); wardrobe(el, change); change(); };
+  el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => pick("skin", b.dataset.k));
+  el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => pick("color", b.dataset.c));
 }
 
 /* ---------- 成績 ---------- */
@@ -222,7 +207,7 @@ function playView(net, base, name, color, root, o) {
   const wear = () => { color = myLook(); net.set(`${base}/players/${me}`, {n:name, c:color, on:true}); net.drop(`${base}/players/${me}`, {n:name, c:color, on:false}); };      // 換造型，讓全班都看到
   function lobby() {
     root.innerHTML = `<div class="wait"><h2>${esc(name)}，準備好了</h2><div class="mycar">${av(color)}</div><div class="wdr"></div><p id="many"></p><p>${TOUCH ? "等老師開始。" : "把輸入法切到英文，手指放在 F 和 J 上，等老師開始。"}</p><button class="txt" id="out">離開房間</button></div>`;
-    wardrobe($(".wdr", root), name, () => { wear(); $(".mycar", root).innerHTML = av(color); });
+    wardrobe($(".wdr", root), () => { wear(); $(".mycar", root).innerHTML = av(color); });
     $("#out", root).onclick = o.exit; many();
   }
   const many = () => { const p = $("#many", root); if (p) p.textContent = `房間裡有 ${ro.length} 位同學`; };
@@ -306,18 +291,10 @@ function playView(net, base, name, color, root, o) {
       else if (e.k === "fly" && k < 5 && !R.t && st.lv < 2) flash(ico("officer") + "小心！教官往前五名走過來了", 1400);
     }
   }
-  // 前三名的獎勵：跑完且真的在前三名，這場至少 4 人，就能挑一個還沒有的造型
-  function award(place, n) {
-    if (!R || !R.t || place > 3 || n < 4) return;
-    const id = base + ":" + st.startAt; if (mem("prized") !== id) { mem("prized", id); mem("spare", Math.min(+(mem("spare") || 0) + 1, 8)); R.won = true; }
-    if (!R.won || !spare() || $(".prize", root)) return;
-    const b = document.createElement("div"); b.className = "prize"; b.innerHTML = `<div><h2>第 ${place} 名！挑一個造型</h2><div class="wdr"></div><button class="go">好了</button></div>`;
-    root.append(b); Sound.play("win"); wardrobe($(".wdr", b), name, wear, true); $(".go", b).onclick = () => { b.remove(); R.won = false; };
-  }
   // 自己先跑完：改看成績和全班即時賽況，比完會自動換成總成績
   const hits = L => L.forEach(n => R.prey[n] = (R.prey[n] || 0) + 1), most = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
   function after() {
-    const s = stats(R, R.t), L = board.l, left = L.filter(x => !x[3]).length, b = $(".after", root); b.hidden = false; { const m = L.find(x => (ro[x[0]] || [])[0] === me); if (m && m[3]) award(rank(), L.length); }
+    const s = stats(R, R.t), L = board.l, left = L.filter(x => !x[3]).length, b = $(".after", root); b.hidden = false;
     b.innerHTML = `<section>${ico("teacher")}<h2>第 <span class="num">${rank()}</span> 名</h2><p>準時抵達電腦教室！</p><dl>${[["時間", mmss(R.t)], ["每分鐘", s.wpm + " 字"], ["正確率", s.acc + "%"], ["最長連對", R.best + " 字"]].map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("")}</dl>${[["最常打中你", most(R.foe)], ["你最常打中", most(R.prey)]].filter(x => x[1]).map(([k, v]) => `<p class="feud">${k}：<b>${esc(v[0])}</b>，${v[1]} 次</p>`).join("")}</section>
     <section><h3>${left ? `還有 ${left} 位同學在路上` : "全班都到了"}</h3><div class="live" style="--r:${Math.ceil(L.length / (L.length > 14 ? 2 : 1))}">${L.map((x, i) => { const p = ro[x[0]] || ["", "", 0]; return `<div class="${p[0] === me ? "me" : ""}"><b class="num">${i + 1}</b><span>${esc(p[1])}</span><i><u class="c${p[2] | 0}" style="width:${100 * x[1] / R.len}%"></u></i><em>${x[3] ? mmss(x[3]) : STOPS[at(x[1] / R.len)]}</em></div>`; }).join("")}</div></section>`;
   }
@@ -376,7 +353,7 @@ function playView(net, base, name, color, root, o) {
     const k = st.phase + st.round; if (k === ph && st.phase !== "done") return; ph = k;
     if (st.phase === "race") { fxSeen = undefined; race(); return; }
     clearInterval(loop); cancelAnimationFrame(anim); Sound.motion(0, ""); Sound.music(false); if (st.phase === "lobby") { R = null; lobby(); }
-    else if (res) { results(root, res, {me, E:o.E, soloBtn:o.swap, again:o.again}); const m = res.find(a => a.id === me); if (m && m.t) award(m.rank, res.length); }
+    else if (res) { results(root, res, {me, E:o.E, soloBtn:o.swap, again:o.again}); }
   };
   cleanup.push(() => { clearInterval(loop); cancelAnimationFrame(anim); Sound.motion(0, ""); Sound.music(false); },
     net.sub(base + "/state", v => { if (!v) { if (st) o.quit("老師已經關閉房間"); return; } st = v; if (v.phase !== "done") res = null; show(); }),

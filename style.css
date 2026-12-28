@@ -219,17 +219,17 @@ kbd{font:700 15px var(--mono);background:#fff;color:var(--ink);border:2px solid 
 .chalk{color:#14264a}
 @media(max-height:480px) and (pointer:coarse){.touch .after{inset:40px 0 0;padding:8px 10px;gap:10px}.touch .after>section{padding:8px 12px;overflow:auto;gap:2px}.touch .after>section>svg{display:none}.touch .after h2{font-size:20px}.touch .after h2 .num{font-size:38px}.touch .after dl{margin:2px 0;gap:5px}.touch .after dl div{padding:2px 8px}.touch .after dd{font-size:19px}.touch .after dt{font-size:12px}.touch .after h3{font-size:15px}}
 
-/* 獎勵造型 */
+/* 造型 */
 .pair{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}.pair button{padding-inline:6px}
-.wdr{width:min(720px,100%);display:grid;gap:12px;justify-items:center}.tip{font-weight:900}
+.wdr{width:min(720px,100%);display:grid;gap:12px;justify-items:center}
 .skins{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;width:100%}.skins button{min-height:0;padding:6px 2px;border:2px solid #d3d8e4;border-radius:14px;background:#fffdf7;color:#14264a;display:grid;justify-items:center;gap:2px;font-size:13px;line-height:1.2}.skins svg{width:100%;height:62px}
-.skins [aria-pressed=true]{border-color:#14264a;background:#ffcb05}.skins .lock{opacity:1;background:#e6e9f0}.skins .lock svg{filter:brightness(0);opacity:.28}.skins .pick{border-color:#ffcb05;animation:beat .6s infinite alternate}
+.skins [aria-pressed=true]{border-color:#14264a;background:#ffcb05}
 .cols{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.cols button{width:40px;min-height:40px;padding:0;border-radius:50%;border:3px solid #fff;background:currentColor;box-shadow:0 0 0 1px #14264a40}.cols [aria-pressed=true]{box-shadow:0 0 0 4px #14264a}
-.mono{font:700 24px var(--mono);letter-spacing:.12em}.codeline{text-align:center;line-height:1.4}.redeem{display:flex;gap:8px}.redeem input{width:11em}.redeem button{white-space:nowrap;padding-inline:14px}
-.prize{position:fixed;inset:0;z-index:12;background:#0d1c3acc;display:grid;place-items:center;padding:12px;overflow:auto}.prize>div{background:#fffdf7;color:#14264a;border-radius:20px;padding:20px 24px;width:min(780px,100%);display:grid;gap:14px;justify-items:center;box-shadow:0 20px 60px #0d1c3a}.prize h2{font-size:28px}.prize .mycar{width:120px;height:110px}.prize .mycar svg{width:100%;height:100%}.home .prize p{text-shadow:none}
+
+.dress{position:fixed;inset:0;z-index:12;background:#0d1c3acc;display:grid;place-items:center;padding:12px;overflow:auto}.dress>div{background:#fffdf7;color:#14264a;border-radius:20px;padding:20px 24px;width:min(780px,100%);display:grid;gap:14px;justify-items:center;box-shadow:0 20px 60px #0d1c3a}.dress h2{font-size:28px}.dress .mycar{width:120px;height:110px}.dress .mycar svg{width:100%;height:100%}.home .dress p{text-shadow:none}
 .wait{background:linear-gradient(#fffdf7,#ffe9bd);color:#14264a}.wait .mycar{width:150px;padding:14px;background:linear-gradient(#5a7fb0,#f4b78a)}.wait .mycar svg{width:100%;height:100%}
-@media(max-width:700px){.skins{grid-template-columns:repeat(3,minmax(0,1fr))}.skins svg{height:50px}.prize>div{padding:14px}}
+@media(max-width:700px){.skins{grid-template-columns:repeat(3,minmax(0,1fr))}.skins svg{height:50px}.dress>div{padding:14px}}
 /* 粉筆灰是半透明的白霧，字變淡但還看得到；訊息放在上半部，不擋打字區 */
 .chalk{background:radial-gradient(circle at 18% 25%,#fffdf7e6 0 12%,#fffdf700 46%),radial-gradient(circle at 80% 40%,#fffdf7e0 0 14%,#fffdf700 50%),#fffdf7b8;align-content:start;padding-top:min(13vh,110px);font-size:26px}.chalk svg{width:64px;height:64px}
 @media(max-width:700px),(max-height:480px){.touch .chalk{padding-top:40px;font-size:17px;gap:2px}.touch .chalk svg{width:40px;height:40px}}
-.skins .pick{animation:glow .6s infinite alternate}@keyframes glow{to{box-shadow:0 0 0 5px #ffcb0580}}
+

@@ -1,4 +1,4 @@
-// 獎勵造型：原創動物同學。得到前三名可以挑一個，之後進遊戲就能換上。
+// 造型：原創動物同學，所有玩家一開始就能選。
 // 傳給其他人的顏色數字 c：整數部分是書包顏色 0 到 9，小數部分是造型編號（3.05 = 3 號色、5 號造型），資料庫規則不用改。
 // fur 毛色、leg 手腳顏色；back 是背後看到的頭，tail 是尾巴（畫在書包下面），side 是側面的頭。
 (() => {
@@ -19,9 +19,9 @@ const SKINS = [null,
   {n:"台灣黑熊", fur:"#34313c", leg:"#34313c", tail:`<circle cx="32" cy="60" r="4" fill="#34313c" ${L}/>`,
     back:`<circle cx="21" cy="5" r="5.5" fill="#34313c" ${L}/><circle cx="43" cy="5" r="5.5" fill="#34313c" ${L}/>${head("#34313c")}`,
     side:`<path d="M24 20l6 6 5-6" stroke="#fff3b8" stroke-width="3" fill="none" stroke-linejoin="round"/><circle cx="23" cy="2.5" r="4.3" fill="#34313c" ${L}/>${face("#34313c")}<path d="M32 12q5-3 9 0 1 4-3 5.5-5 1-7-1z" fill="#d9b88f" ${L}/><circle cx="40.5" cy="12.5" r="1.7" fill="#15130f"/><circle cx="33" cy="8.5" r="1.9" fill="#fff"/><circle cx="33.4" cy="8.5" r="1.2" fill="#15130f"/>`},
-  {n:"石虎", fur:"#cfa56b", leg:"#dcb985", tail:`<path d="M32 60q12 2 11 13" stroke="#15130f" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M32 60q12 2 11 13" stroke="#cfa56b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M37 60l-1 4M42 64l-4 3M45 70h-5" stroke="#5a3a22" stroke-width="2"/>`,
-    back:`<path d="M19 11q-2-12 3-13 6 2 8 6zM45 11q2-12-3-13-6 2-8 6z" fill="#2b211c" ${L}/><circle cx="23" cy="3" r="1.8" fill="#fff"/><circle cx="41" cy="3" r="1.8" fill="#fff"/>${head("#cfa56b")}<path d="M28 5v9M32 4v11M36 5v9" stroke="#5a3a22" stroke-width="2" stroke-linecap="round"/><g fill="#5a3a22"><ellipse cx="23" cy="17" rx="1.8" ry="2.4"/><ellipse cx="41" cy="17" rx="1.8" ry="2.4"/><ellipse cx="28" cy="21" rx="1.6" ry="2"/><ellipse cx="36" cy="21" rx="1.6" ry="2"/></g>`,
-    side:`<path d="M21 6q-1-10 3-10 5 2 7 6z" fill="#2b211c" ${L}/>${face("#cfa56b")}<path d="M29 2l1 5M33 2.500v4" stroke="#5a3a22" stroke-width="1.8" stroke-linecap="round"/><path d="M34 6v3" stroke="#fff" stroke-width="2"/><path d="M33 12q4-2 6 .5 0 4-4 4.5-3 0-4-2z" fill="#fff6e4"/><path d="M37.5 11l2 .8-1.5 1.500z" fill="#d9707f"/><g fill="#5a3a22"><circle cx="24" cy="10" r="1.5"/><circle cx="26" cy="15" r="1.4"/></g>${eye(33.5, 9.5)}`},
+  {n:"貓咪", fur:"#a9b0bd", leg:"#f4f4f6", tail:`<path d="M32 60q13 3 9 14-2 5 3 6" stroke="#15130f" stroke-width="7.6" fill="none" stroke-linecap="round"/><path d="M32 60q13 3 9 14-2 5 3 6" stroke="#a9b0bd" stroke-width="4.6" fill="none" stroke-linecap="round"/>`,
+    back:`${ear2("#a9b0bd", "#ffb3c4")}${head("#a9b0bd")}<path d="M28 5v7M32 4v10M36 5v7M20 15h4M44 15h-4M21 20h4M43 20h-4" stroke="#6b7385" stroke-width="2" stroke-linecap="round"/>`,
+    side:`<path d="M21 6l1-11 9 6z" fill="#a9b0bd" ${L}/><path d="M23.5 3l.6-5 4.2 3z" fill="#ffb3c4"/>${face("#a9b0bd")}<path d="M27 2.500l1 4M31 2l.5 4M20.5 10h3.500M21 14h3.5" stroke="#6b7385" stroke-width="1.8" stroke-linecap="round"/><path d="M32 12.500q4-2.5 6.5 0 0 4.5-4 5-3 0-4-2z" fill="#fff"/><path d="M37 11l2.2.8-1.7 1.600z" fill="#e8798e"/><path d="M34 14.500l8-1M34 16l7.5 1.5" stroke="#15130f" stroke-width=".7"/>${eye(33.5, 9)}`},
   {n:"台灣藍鵲", fur:"#23252f", leg:"#e2452f", tail:`<path d="M28 58h8l2 24-6 6-6-6z" fill="#2f74d0" ${L}/><path d="M26.5 80l5.5 7 5.5-7z" fill="#fff"/><path d="M32 60v20" stroke="#1c4c93" stroke-width="1.5"/>`,
     back:`<path d="M30 3l-2-6 5 3 3-3v6z" fill="#23252f" ${L}/>${head("#23252f")}<path d="M21 23q11 8 22 0-3 6-11 6.500T21 23z" fill="#2f74d0"/>`,
     side:`<path d="M25 3l-4-4 7 1z" fill="#23252f" ${L}/>${face("#23252f")}<path d="M22 17q6 5 13 1l-3 3h-7z" fill="#2f74d0"/><path d="M37 8q7 1 9 4.5-5 1.5-9 .5z" fill="#e2452f" ${L}/><circle cx="33.5" cy="9" r="2.2" fill="#ffd21f"/><circle cx="33.8" cy="9" r="1.2" fill="#15130f"/>`},
@@ -39,14 +39,5 @@ if (base) for (let i = 1; i <= N; i++) {
   const s = base.cloneNode(false), h = base.innerHTML, S = SKINS[i], cut = h.indexOf('<circle cx="29" cy="11"'); s.id = "car" + i; s.setAttribute("viewBox", "0 -14 48 62");
   s.innerHTML = h.slice(0, cut).replace(/#f2c39b/g, S.leg) + S.side; base.after(s);
 }
-// 造型代碼：5 碼，記錄有哪些造型和座號，換電腦或電腦還原後輸入就能取回
-const AB = "0123456789ABCDEFGHJKMNPQRSTVWXYZ", hash = v => { v = Math.imul(v + 7919, 0x9E3779B1); v ^= v >>> 15; v = Math.imul(v, 0x85EBCA6B); return (v ^ v >>> 13) >>> 0; };
-const seat = name => { const m = /\d+/.exec((name || "").normalize("NFKC")); return m ? +m[0] % 100 : 0; };
-const encode = (mask, st) => { const v = mask | st << 8, k = hash(v) & 1023; let x = ((v ^ hash(k + 99999) & 32767) * 1024) + k, s = ""; for (let i = 0; i < 5; i++) { s = AB[x & 31] + s; x >>>= 5; } return s; };
-const decode = t => {
-  const s = t.normalize("NFKC").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1"); if (s.length !== 5) return null;
-  let x = 0; for (const c of s) { const i = AB.indexOf(c); if (i < 0) return null; x = x * 32 + i; }
-  const k = x % 1024, v = Math.floor(x / 1024) ^ hash(k + 99999) & 32767; return (hash(v) & 1023) === k && v >> 8 < 100 ? {mask:v & 255, seat:v >> 8} : null;
-};
-globalThis.Skins = {list:SKINS, N, part, join, seat, encode, decode};
+globalThis.Skins = {list:SKINS, N, part, join};
 })();

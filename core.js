@@ -195,7 +195,7 @@ class Engine {
   setBots(n, names) {      // names：自己練習時用的角色名單，每場隨機抽
     n = Math.max(0, Math.min(55, n | 0));
     this.bots = this.bots.slice(0, n).concat(makeBots(n).slice(this.bots.length)); this.bots.forEach(b => this.reset(b));
-    if (names) { const L = [...names]; this.bots.forEach(b => { if (L.length) b.n = L.splice(Math.random() * L.length | 0, 1)[0]; b.c = (b.c | 0) + (Math.random() < .2 ? (1 + (Math.random() * 8 | 0)) / 100 : 0); }); }      // 約兩成穿獎勵造型，讓大家看到有哪些
+    if (names) { const L = [...names]; this.bots.forEach(b => { if (L.length) b.n = L.splice(Math.random() * L.length | 0, 1)[0]; b.c = (b.c | 0) + (Math.random() < .2 ? (1 + (Math.random() * 8 | 0)) / 100 : 0); }); }      // 約兩成穿動物造型
     this.roster(); this.onchange();
   }
   all() {
