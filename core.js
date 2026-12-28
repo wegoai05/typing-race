@@ -191,9 +191,11 @@ class Engine {
   }
   close() { this.unsubs.forEach(f => f()); }
   reset(k) { Object.assign(k, {p:0, k:0, e:0, s:0, t:0, f:0, item:null, useAt:0, box:0, run:0, go:0}); }
-  setBots(n) {
+  setBots(n, names) {      // names：自己練習時用的角色名單，每場隨機抽
     n = Math.max(0, Math.min(55, n | 0));
-    this.bots = this.bots.slice(0, n).concat(makeBots(n).slice(this.bots.length)); this.bots.forEach(b => this.reset(b)); this.roster(); this.onchange();
+    this.bots = this.bots.slice(0, n).concat(makeBots(n).slice(this.bots.length)); this.bots.forEach(b => this.reset(b));
+    if (names) { const L = [...names]; this.bots.forEach(b => { if (L.length) b.n = L.splice(Math.random() * L.length | 0, 1)[0]; }); }
+    this.roster(); this.onchange();
   }
   all() {
     const r = this.st.round, L = [];

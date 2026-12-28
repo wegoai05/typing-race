@@ -334,8 +334,8 @@ async function solo() {
   const [h, p] = Net.solo(), E = new Engine(h, "0000"), base = "rooms/0000", A = $("#A"), B = $("#B");
   await h.set(base + "/host", "host"); const st = {phase:"lobby", round:0, text:"", title:""}; await h.set(base + "/state", st); await E.open(st);
   const name = mem("name") || "我", color = 0;
-  await p.set(`${base}/players/me`, {n:name, c:color, on:true}); E.setBots(41);
-  const go = () => { const L = TEXTS.filter(t => t.lv === 3), t = L[Math.random() * L.length | 0]; A.hidden = false; B.hidden = true; return E.start({text:t.x, title:`${t.no} ${t.n}`, limit:180, items:true, demo:true, lv:CFG.lv, kb:true}); };
+  await p.set(`${base}/players/me`, {n:name, c:color, on:true});
+  const go = () => { const L = TEXTS.filter(t => t.lv === 3), t = L[Math.random() * L.length | 0]; A.hidden = false; B.hidden = true; E.setBots(41, STARS); return E.start({text:t.x, title:`${t.no} ${t.n}`, limit:180, items:true, demo:true, lv:CFG.lv, kb:true}); };
   const swap = () => { A.hidden = !A.hidden; B.hidden = !B.hidden; dispatchEvent(new Event("resize")); if (!A.hidden) $("#ty")?.focus(); };
   await go();
   playView(p, base, name, color, A, {quit:home, swap, E, again:go});
