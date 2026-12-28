@@ -4,9 +4,9 @@ const CFG = {
   // 干擾程度：dur 效果時間倍數，shield 被打中後多久不會再中，max 一場最多中幾次，atk 抽到攻擊道具的比重，aim 一次最多影響幾人
   lv: 2,             // 現在用哪一種：0 多、1 中、2 少
   levels: [
-    {dur:1, shield:2000, max:99, atk:1, aim:{ink:5, caps:3, water:3}},        // 多
-    {dur:.8, shield:12000, max:6, atk:.7, aim:{ink:3, caps:2, water:3}},      // 中
-    {dur:.6, shield:25000, max:3, atk:.35, aim:{ink:2, caps:1, water:3}}      // 少
+    {dur:1, shield:2000, max:99, atk:1, aim:{ink:5, caps:3, water:5}},        // 多
+    {dur:.8, shield:12000, max:6, atk:.7, aim:{ink:3, caps:2, water:5}},      // 中
+    {dur:.6, shield:25000, max:3, atk:.35, aim:{ink:2, caps:1, water:5}}      // 少
   ],
   boxEvery: 45,      // 每隔幾個字元一個道具箱
   banana: 2000,      // 香蕉皮：暈眩時間
@@ -219,7 +219,7 @@ class Engine {
   }
   canHit(x, now) { return !(this.guard[x.id] > now) && (this.hits[x.id] || 0) < level(this.st).max; }
   splash(w, now) {
-    const R = this.ranked(), T = R.filter(x => !x.t && x.on).slice(0, 8).filter(x => x.id !== w.id && this.canHit(x, now)).slice(0, level(this.st).aim.water);   // 前三名若還在無敵，就輪到後面幾位
+    const R = this.ranked(), T = R.filter(x => !x.t && x.on).slice(0, 10).filter(x => x.id !== w.id && this.canHit(x, now)).slice(0, level(this.st).aim.water);   // 前五名若還在無敵，就輪到後面幾位
     T.forEach(x => this.strike("water", x, now, (R.find(y => y.id === w.id) || {n:""}).n)); this.say("water", (R.find(x => x.id === w.id) || {n:"?"}).n, T.map(x => x.n), w.id);
   }
   stepBots(now, dt) {

@@ -241,7 +241,7 @@ function playView(net, base, name, color, root, o) {
     $(".tower", root).innerHTML = `<div class="stack2">${L.map((_, i) => `<i class="${i === k ? "me" : st.items && i >= mid ? "z" : ""}"></i>`).join("")}</div><div class="who"><p>${k ? `前面 ${k} 人` : "你是第一名！"}</p>${near.map(i => `<div class="${i === k ? "me" : ""}"><b class="num">${i + 1}</b><span>${esc(who(i)[1])}</span><em>${i === k ? "" : L[i][3] ? "到了" : (d => i < k && d <= 0 ? "快超過了" : i > k && d > 0 ? "追上來了" : d > 0 ? `前 ${d} 字` : d < 0 ? `後 ${-d} 字` : "並排")(L[i][1] - R.pos)}</em></div>`).join("")}<p>${n - 1 - k ? `後面 ${n - 1 - k} 人` : "後面沒有人了，衝啊！"}</p></div>`;
     for (const e of board.ev || []) if (e.i > lastEv) { const first = !lastEv; lastEv = e.i; if (first && net.now() - e.at > 3000) continue;
       if (e.o === me && ["banana", "ink", "caps", "water"].includes(e.k)) flash(ico(e.k) + (e.t.length ? `打中了 ${esc(e.t.join("、"))}！` : `${ITEMS[e.k].n}落空了，對手剛好有保護`), 2200);
-      else if (e.k === "fly" && k < 3 && !R.t && st.lv < 2) flash(ico("officer") + "小心！教官往前三名走過來了", 1400);
+      else if (e.k === "fly" && k < 5 && !R.t && st.lv < 2) flash(ico("officer") + "小心！教官往前五名走過來了", 1400);
     }
   }
   function paint(t) {
