@@ -109,11 +109,13 @@ function evText(e) {
   const f = esc(e.f), t = e.t.map(esc).join("、"), V = THEME.ev;
   return ico(e.k === "fly" ? "water" : e.k) + (t || !ITEMS[e.k] || e.k === "rocket" || e.k === "mush" ? V[e.k](f, t) : V.miss(f, ITEMS[e.k].n));
 }
+// 音效開關。投影和自己練習預設開；學生的電腦預設關，免得整間教室同時響
+const sndKey = (b, key, dflt, after) => { const show = () => { b.textContent = "音樂音效：" + (Sound.on ? "開" : "關"); b.setAttribute("aria-pressed", Sound.on); }; Sound.set((mem(key) ?? dflt) === "1"); show(); b.onclick = () => { mem(key, Sound.set(!Sound.on) ? "1" : "0"); show(); after?.(); }; };
 const at = f => Math.min(STOPS.length - 1, Math.floor(f * (STOPS.length - 1) + 1e-6));
 function stage(E, root, soloBtn) {
-  root.innerHTML = `<div class="stage"><div class="bar"><div class="num clock"></div><div class="lead"></div>${soloBtn ? `<button id="sw2">回到打字畫面</button>` : `<button id="end">結束比賽</button>`}</div><div class="map"><div class="ways">${STOPS.map((s, i) => `<div style="left:${100 * i / (STOPS.length - 1)}%">${ico("stop" + i)}<b>${esc(s)}</b></div>`).join("")}<p></p></div></div><div class="track"></div><div class="kerb"></div><div class="tick"></div></div><div class="pop" hidden>${ico("officer")}<b>嗶！</b></div><div class="big num" hidden></div>`;
-  if (soloBtn) $("#sw2", root).onclick = soloBtn; else $("#end", root).onclick = () => E.finish();
-  const tr = $(".track", root), lanes = new Map(); let sig = "", seen = 0;
+  root.innerHTML = `<div class="stage"><div class="bar"><div class="num clock"></div><div class="lead"></div>${soloBtn ? `<button id="sw2">回到打字畫面</button>` : `<button id="snd2"></button><button id="end">結束比賽</button>`}</div><div class="map"><div class="ways">${STOPS.map((s, i) => `<div style="left:${100 * i / (STOPS.length - 1)}%">${ico("stop" + i)}<b>${esc(s)}</b></div>`).join("")}<p></p></div></div><div class="track"></div><div class="kerb"></div><div class="tick"></div></div><div class="pop" hidden>${ico("officer")}<b>嗶！</b></div><div class="big num" hidden></div>`;
+  if (soloBtn) $("#sw2", root).onclick = soloBtn; else { $("#end", root).onclick = () => E.finish(); sndKey($("#snd2", root), "sndHost", "1"); }
+  const tr = $(".track", root), lanes = new Map(); let sig = "", seen = 0, cd = 9, home3 = 0;
   const fit = () => {
     const n = lanes.size, cols = n > 14 && innerWidth > 800 ? 2 : 1, rows = Math.ceil(n / cols) || 1, h = Math.min(90, (tr.clientHeight - 8) / rows);
     tr.style.cssText = `grid-template-rows:repeat(${rows},${h}px);grid-template-columns:repeat(${cols},minmax(0,1fr));align-content:center;--f:${Math.max(11, Math.min(30, h * .62))}px;--cw:${Math.max(24, Math.min(110, h * 1.12))}px`;
@@ -127,13 +129,19 @@ function stage(E, root, soloBtn) {
     const w = E.ev.find(e => e.k === "water" && now - e.at < 1800); $(".pop", root).hidden = !w;
     $(".clock", root).textContent = mmss(E.st.endAt - Math.max(now, E.st.startAt));
     const b = $(".big", root), c = Math.ceil((E.st.startAt - now) / 1000); b.hidden = c < 0 || now > E.st.startAt + 900; b.textContent = c > 0 ? Math.min(5, c) : "GO";
-    const e = E.ev[E.ev.length - 1]; if (e && e.i !== seen) { seen = e.i; $(".tick", root).innerHTML = evText(e); } else if (!e) $(".tick", root).textContent = E.st.title;
+    if (!soloBtn) {
+      if (c !== cd) { if (c > 0 && c <= 3) Sound.play("tick"); else if (c === 0 && cd === 1) Sound.play("bell"); cd = c; }
+      const in3 = R.filter(a => a.t).length; if (in3 > home3 && home3 < 3) Sound.play("fin"); home3 = in3;
+      Sound.music(c <= 0 && now < E.st.endAt, R.length > 0 && R[0].p > len * .8);
+    }
+    const e = E.ev[E.ev.length - 1]; if (e && e.i !== seen) { seen = e.i; $(".tick", root).innerHTML = evText(e); if (!soloBtn) Sound.play(e.k === "fly" ? "use_water" : e.k === "rocket" || e.k === "mush" ? "use_" + e.k : e.t.length ? "hit_" + e.k : "whoosh", .7); } else if (!e) $(".tick", root).textContent = E.st.title;
   };
-  f(); addEventListener("resize", fit); cleanup.push(() => removeEventListener("resize", fit)); return setInterval(f, 250);
+  f(); addEventListener("resize", fit); cleanup.push(() => removeEventListener("resize", fit)); if (!soloBtn) cleanup.push(() => Sound.music(false)); return setInterval(f, 250);
 }
 
 /* ---------- 成績 ---------- */
 function results(root, L, {E, me, soloBtn, again}) {
+  Sound.music(false); if (!me || again) Sound.play("win", 3);
   const top = L.find(a => a.t), P = [L[1], L[0], L[2]].map(a => a ? `<div>${`<svg class="c${a.c}"><use href="#car"/></svg>`}<br>${esc(a.n)}<p><span class="num">${a.rank}</span>${a.wpm} WPM，正確率 ${a.acc}%</p></div>` : "<div></div>").join("");
   const mine = me && L.find(a => a.id === me);
   root.innerHTML = `<div class="res"><div class="bar"><h2>${mine ? `你是第 ${mine.rank} 名，每分鐘 ${mine.wpm} 個字，正確率 ${mine.acc}%` : "比賽結果"}</h2>${E && !soloBtn ? `<button class="go" id="re">再來一場</button><button id="cp">複製成績</button>` : again ? `<button class="go" id="re">再練一次</button><button id="hm">回首頁</button>` : `<b>等老師開始下一場</b>`}</div><div class="kerb"></div><div class="pod">${P}<aside>${ico("teacher")}<b>${esc(top ? THEME.say.win(top.n) : "時間到，下次早點到電腦教室！")}</b></aside></div>
@@ -164,11 +172,6 @@ const FING = {}; [["1qaz", "左手小指"], ["2wsx", "左手無名指"], ["3edc"
 const SH = {"!":"1", "@":"2", "#":"3", "$":"4", "%":"5", "^":"6", "&":"7", "*":"8", "(":"9", ")":"0", "_":"-", "+":"=", ":":";", '"':"'", "<":",", ">":".", "?":"/"};
 const ROWS = ["1234567890-", "qwertyuiop", "asdfghjkl;'", "zxcvbnm,./"];
 
-// 音效預設關閉，免得整間電腦教室同時響
-const Snd = {on:false, toggle() { try { this.c ||= new AudioContext(); this.c.resume(); this.on = !this.on; } catch {} if (!this.on) this.engine(0, false); return this.on; },
-  beep(a, b) { if (!this.on) return; const c = this.c, o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = "square"; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + .18); g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g).connect(c.destination); o.start(); o.stop(t + .26); },
-  engine(v, run) { if (!this.c) return; if (!this.e) { const o = this.c.createOscillator(), f = this.c.createBiquadFilter(), g = this.c.createGain(); o.type = "sawtooth"; f.frequency.value = 500; g.gain.value = 0; o.connect(f).connect(g).connect(this.c.destination); o.start(); this.e = {o, g}; } const t = this.c.currentTime; this.e.o.frequency.setTargetAtTime(48 + v * 26, t, .08); this.e.g.gain.setTargetAtTime(this.on && run ? .035 : 0, t, .1); }};
-
 function playView(net, base, name, color, root, o) {
   let st = null, R = null, board = {l:[], ev:[]}, ro = [], sent = "", sentAt = 0, useN = 0, fxSeen, loop, old = o.old, warn = "", warnTo = 0, shown = {}, scene, anim, pick = 0, hitBy = "", lastEv = 0, flashTo = 0;
   const me = net.me, say = s => { warn = s; warnTo = net.now() + 1800; };
@@ -185,7 +188,7 @@ function playView(net, base, name, color, root, o) {
   function race() {
     R = new Racer(st, old); old = null; sent = ""; shown = {};
     if (board.r !== st.round) board = {l:[], ev:[]};
-    root.innerHTML = `<div class="play"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>WPM</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd" aria-pressed="false">音效：關</button>${o.swap ? `<button id="sw">看投影畫面</button>` : ""}</div>
+    root.innerHTML = `<div class="play"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>WPM</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd"></button>${o.swap ? `<button id="sw">看投影畫面</button>` : ""}</div>
     <div class="route"><div>${STOPS.map((s, i) => `<b style="left:${100 * i / (STOPS.length - 1)}%">${ico("stop" + i)}<span>${esc(s)}</span></b>`).join("")}<p></p></div></div>
     <div class="view"><canvas aria-hidden="true"></canvas><div class="tower"></div><div class="combo num" hidden></div><div class="held"></div><div class="flash" role="status" hidden></div><div class="guard" hidden>${ico("officer")}<b>嗶！</b></div></div>
     <div class="desk"><div class="paper"><div class="words" aria-label="${esc(st.text)}"></div><svg class="blot" viewBox="0 0 600 160" preserveAspectRatio="none" hidden><g fill="${THEME.blot}">${[[70, 50, 62, 42], [190, 110, 80, 40], [300, 45, 74, 46], [420, 105, 82, 48], [530, 50, 66, 44], [250, 80, 50, 30], [360, 130, 56, 26], [130, 25, 40, 22]].map(([x, y, a, b]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}"/>`).join("")}</g></svg><div class="cover" hidden></div></div></div>
@@ -205,22 +208,23 @@ function playView(net, base, name, color, root, o) {
     ty.addEventListener("compositionend", () => { ty.value = ""; say("偵測到中文輸入法，請切換成英文輸入"); });
     P.onpointerdown = e => { if (!e.target.closest("button")) { e.preventDefault(); ty.focus({preventScroll:true}); } };
     ty.focus({preventScroll:true}); clearInterval(loop); loop = setInterval(frame, 100); scene = new Scene($("canvas", root), st, color); hitBy = ""; pick = 0; lastEv = 0; flashTo = 0; mini(); frame(); cancelAnimationFrame(anim); anim = requestAnimationFrame(paint);
-    $("#snd", root).onclick = e => { const on = Snd.toggle(); e.target.textContent = "音效：" + (on ? "開" : "關"); e.target.setAttribute("aria-pressed", on); ty.focus({preventScroll:true}); }; if (Snd.on) $("#snd", root).textContent = "音效：開";
+    sndKey($("#snd", root), o.again ? "sndSolo" : "sndMe", o.again ? "1" : "0", () => ty.focus({preventScroll:true}));
   }
   function type(c) {
     if (c > "~") return say("這是全形字，請切換成半形英文輸入");
     const now = net.now(), r = R.key(c, now, rank(), board.l.length, now > (board.w || 0));
     if (r === "err" || r === "skid") { const el = $(`[data-i="${R.pos}"]`, root); el.classList.add("x"); setTimeout(() => el.classList.remove("x"), 180);
       if (r === "err") say(R.capped() && c.toUpperCase() === R.want() ? "班導點名，這個字要打大寫" : `要打的是 ${R.want() === " " ? "空白鍵" : R.want()}`); }
+    Sound.play({ok:"step", item:"step", err:"err", skid:"skid", mash:"bite", fin:"fin"}[r], r === "mash" ? .06 : 0); if (r === "ok" && R.streak === 30) Sound.play("board");
     if (r) scene.key(r !== "err" && r !== "skid" && r !== "frozen");
-    if (r === "item") { pick = now; scene.add("burst"); Snd.beep(660, 990); }
-    if (r === "fin") { push(true); Snd.beep(520, 1040); }
+    if (r === "item") { pick = now; scene.add("burst"); Sound.play("item"); }
+    if (r === "fin") { push(true); }
     frame();
   }
   function useItem() {
     const k = R.use(net.now()); if (!k) return;
-    if (k === "banana" || k === "ink" || k === "caps" || k === "water") { scene.add("throw", {i:k}); flash(ico(k) + `你用了${ITEMS[k].n}！`, 1500); Snd.beep(880, 440); }
-    else Snd.beep(330, 1320);
+    if (k === "banana" || k === "ink" || k === "caps" || k === "water") { scene.add("throw", {i:k}); flash(ico(k) + `你用了${ITEMS[k].n}！`, 1500); }
+    Sound.play("use_" + k);
     net.set(`${base}/use/${me}`, {k, r:st.round, n:++useN + Date.now() % 1e9, at:net.now()}); frame();
   }
   const flash = (h, ms) => { const f = $(".flash", root); if (!f) return; f.innerHTML = h; f.hidden = false; f.style.animation = "none"; f.offsetWidth; f.style.animation = ""; flashTo = net.now() + ms; };
@@ -245,7 +249,9 @@ function playView(net, base, name, color, root, o) {
     anim = requestAnimationFrame(paint); const now = net.now(); R.tick(now);
     const n = board.l.length, el = st.items && n > 1 && (rank() - 1) / (n - 1) >= .5, wob = now < R.freeze && R.why !== "water";
     scene.draw(t, {pos:R.pos, auto:!!R.auto, mash:!!R.mash, spin:wob, hold:!!R.item, eligible:el || !R.rested, streak:R.streak, dust:now < R.inkTo, run:now >= st.startAt && now < st.endAt && !R.t && !R.auto && now > R.freeze});
-    const kmh = Math.min(320, Math.round(scene.v * 36)); Snd.engine(scene.v, now >= st.startAt && !R.t);
+    const kmh = Math.min(320, Math.round(scene.v * 36)); const going = now >= st.startAt && now < st.endAt && !R.t;
+    if (shown.bus && !R.auto) Sound.play("brake"); shown.bus = !!R.auto;
+    Sound.motion(scene.v, !going || now < R.freeze ? "" : R.auto ? "bus" : R.streak >= 30 ? "skate" : "run"); Sound.music(going, R.pos > R.len * .8);
     if (t - (shown.kt || 0) > 90) { shown.kt = t; $("#kmh", root).textContent = kmh; $("#gauge", root).style.width = Math.min(100, kmh / 2.4) + "%"; }
   }
   const put = (k, v, f) => { if (shown[k] !== v) { shown[k] = v; f(v); } };
@@ -269,6 +275,7 @@ function playView(net, base, name, color, root, o) {
     const slip = Math.ceil((R.freeze - now) / 1000), pre = Math.ceil((st.startAt - now) / 1000), hot = document.activeElement === $("#ty", root);
     const cv = R.t ? `t` : pre > 0 ? "p" + Math.min(5, pre) : now > st.endAt ? "e" : slip > 0 ? R.why + slip : R.auto && !near ? "a" + Math.ceil(left / 1000) : R.mash ? "m" + R.mash.key + Math.ceil((R.mash.to - now) / 1000) : hot ? "" : "f";
     const by = hitBy ? `<small>${esc(hitBy)} 丟的</small>` : "";
+    if (pre !== shown.pre) { if (pre > 0 && pre <= 3) Sound.play("tick"); else if (pre === 0 && shown.pre === 1) Sound.play("bell"); shown.pre = pre; }
     put("cv", cv, v => { const c = $(".cover", root); c.hidden = !v; c.className = "cover" + (/^banana/.test(v) ? " spin" : ""); c.innerHTML = !v ? "" : v === "t" ? `${ico("teacher")}${THEME.say.fin}<small>等其他同學抵達</small>` : v[0] === "p" ? `<span class="num">${v.slice(1)}</span><small>打字就會往前跑${st.items ? "　撞到道具箱就能拿道具　按 Enter 使用" : ""}</small>` : v === "e" ? "時間到" : v.startsWith("skid") ? "連續打錯，打滑了！" : v.startsWith("banana") ? ico("banana") + ITEMS.banana.hit + by : v.startsWith("water") ? ico("officer") + ITEMS.water.hit + by : v[0] === "a" ? `<span class="num">${v[1]}</span>${ITEMS.rocket.hit}` : v[0] === "m" ? `<span class="num">${v[1].toUpperCase()}</span>連打 ${v[1].toUpperCase()} 鍵，${ITEMS.mush.hit}` : "點一下這裡繼續打字"; });
     put("ink", now < R.inkTo, v => { const b = $(".blot", root); b.toggleAttribute("hidden", !v); b.style.opacity = st.lv === 2 ? .5 : 1; });
     const n = board.l.length, back = n > 1 && (rank() - 1) / (n - 1) >= .5;
@@ -290,15 +297,15 @@ function playView(net, base, name, color, root, o) {
     if (!st) return;
     const k = st.phase + st.round; if (k === ph && st.phase !== "done") return; ph = k;
     if (st.phase === "race") { fxSeen = undefined; race(); return; }
-    clearInterval(loop); cancelAnimationFrame(anim); Snd.engine(0, false); if (st.phase === "lobby") { R = null; lobby(); }
+    clearInterval(loop); cancelAnimationFrame(anim); Sound.motion(0, ""); Sound.music(false); if (st.phase === "lobby") { R = null; lobby(); }
     else if (res) { results(root, res, {me, E:o.E, soloBtn:o.swap, again:o.again}); }
   };
-  cleanup.push(() => { clearInterval(loop); cancelAnimationFrame(anim); Snd.engine(0, false); },
+  cleanup.push(() => { clearInterval(loop); cancelAnimationFrame(anim); Sound.motion(0, ""); Sound.music(false); },
     net.sub(base + "/state", v => { if (!v) { if (st) o.quit("老師已經關閉房間"); return; } st = v; if (v.phase !== "done") res = null; show(); }),
     net.sub(base + "/roster", v => { ro = parse(v) || []; many(); mini(); }),
     net.sub(base + "/board", v => { const b = parse(v); if (b && (!st || b.r === st.round)) { board = b; mini(); } }),
     net.sub(base + "/results", v => { res = parse(v); if (res && st?.phase === "done") show(); }),
-    net.sub(`${base}/fx/${me}`, v => { const isNew = v && v.i !== fxSeen; if (v) fxSeen = v.i; if (v) hitBy = v.b || ""; if (isNew && R && v.r === st.round && net.now() - +v.i.split("-")[1] < 6000) { if (R.hit(v.k, net.now())) { Snd.beep(300, 90); if (v.k === "ink" || v.k === "caps") flash(ico(v.k) + ITEMS[v.k].hit, 2000); } push(true); frame(); } }));
+    net.sub(`${base}/fx/${me}`, v => { const isNew = v && v.i !== fxSeen; if (v) fxSeen = v.i; if (v) hitBy = v.b || ""; if (isNew && R && v.r === st.round && net.now() - +v.i.split("-")[1] < 6000) { if (R.hit(v.k, net.now())) { Sound.play("hit_" + v.k); if (v.k === "ink" || v.k === "caps") flash(ico(v.k) + ITEMS[v.k].hit, 2000); } push(true); frame(); } }));
 }
 
 /* ---------- 自己練習 ---------- */

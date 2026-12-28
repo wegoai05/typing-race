@@ -146,7 +146,7 @@ class Scene {
   }
   self(g, P, now, s, {me, mv, fever, boost, rush, still, H}) {
     const [mx, gy, k] = P(me), w = 1.5 * k, up = mv && !mv.o.hi ? mv.h * 1.25 * k : 0, low = mv && mv.o.hi && !fever ? mv.h : 0;
-    if (mv && this.lastOb !== mv.o && me > mv.o.z) { this.lastOb = mv.o; if (fever) this.add("smash"); else if (mv.o.a === "hand" && this.vel > 1.5) this.add("near", {s:"閃過！"}); }
+    if (mv && this.lastOb !== mv.o && me > mv.o.z) { this.lastOb = mv.o; if (fever) this.add("smash"); else if (mv.o.a === "hand" && this.vel > 1.5) { this.add("near", {s:"閃過！"}); globalThis.Sound?.play("whoosh"); } }
     g.fillStyle = "#0004"; g.beginPath(); g.ellipse(mx, gy, w * (.42 - .12 * (up / (k * 1.3))), w * .09, 0, 0, 7); g.fill();
     if (s.auto) { const b = art("bus"), bw = 2.7 * k; if (b.ok) g.drawImage(b.c, mx - bw / 2, gy - bw * b.r + (still ? 0 : Math.sin(now / 40) * 2), bw, bw * b.r); return; }
     if (rush > .25 && !up && !still) for (let i = 0; i < 5; i++) { g.fillStyle = "#ffffff70"; const r = w * (.06 + Math.random() * .1); g.beginPath(); g.arc(mx + (Math.random() - .5) * w * .9, gy + Math.random() * w * .1, r, 0, 7); g.fill(); }
