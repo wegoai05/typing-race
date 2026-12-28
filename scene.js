@@ -37,7 +37,6 @@ const ART = {
   chair: ["0 0 60 46", `<g ${L}><path d="M10 2h22v16H10zM10 24h40v6H10z" fill="#c98f4e"/><path d="M10 18v27M48 30v15M32 18v6M18 30v15" stroke-width="4"/></g>`],
   bar: ["0 0 120 60", `<path d="M4 6h5v54H4zM111 6h5v54h-5z" fill="#ffcb05" ${L}/><path d="M4 8h112v13H4z" fill="#fff" ${L}/>${[0, 1, 2, 3, 4].map(i => `<path d="M${10 + i * 22} 8h11l-6 13H${4 + i * 22}z" fill="#e3261b"/>`).join("")}<path d="M42 21h36v13H42z" fill="#fff" ${L}/><text x="60" y="32" font-size="11" font-weight="900" text-anchor="middle">低頭</text>`],
   hand: ["0 0 160 60", `<path d="M160 12H70v34h90z" fill="#2b6cff" ${L}/><path d="M74 10h-12v38h12z" fill="#fff" ${L}/><path d="M63 14q-18-8-34-6-10 1-9 6 2 5 16 5-22 0-30 5-4 6 6 8 12 1 24-1-18 4-21 9-1 6 8 6 14-1 26-7l14 7z" fill="${SKIN}" ${L}/><path d="M42 12q-10-10-20-9-6 3 0 7l16 8z" fill="${SKIN}" ${L}/>`],
-  grab: ["0 0 130 170", `<path d="M38 0h54v62H38z" fill="#2b6cff" stroke="#15130f" stroke-width="3"/><path d="M33 52h64v16H33z" fill="#fff" stroke="#15130f" stroke-width="3"/><g fill="${SKIN}" stroke="#15130f" stroke-width="3" stroke-linejoin="round"><path d="M36 68h58q12 22 8 44H28q-4-22 8-44z"/><path d="M28 104q-16 14-20 44 2 12 11 8 6-28 22-42zM44 110q-8 24-4 50 6 10 13 1-1-26 6-50zM68 110q6 24 2 50 6 10 13 0 4-26-1-50zM92 104q18 12 24 42-1 12-10 9-8-26-26-40z"/></g>`],
   bus: ["0 0 90 90", `<g ${L}><path d="M12 76h14v13H12zM64 76h14v13H64z" fill="#15130f"/><rect x="5" y="6" width="80" height="74" rx="9" fill="#ffb400"/><path d="M14 16h62v26H14z" fill="#bfe3f5"/><path d="M5 52h80v7H5z" fill="#1c7c4a"/><rect x="24" y="62" width="42" height="11" rx="2" fill="#fff"/></g><circle cx="13" cy="67" r="4" fill="#e3261b"/><circle cx="77" cy="67" r="4" fill="#e3261b"/><text x="45" y="71" font-size="9" font-weight="900" text-anchor="middle">上學專車</text><circle cx="32" cy="34" r="8" fill="#1f1a1a"/><circle cx="58" cy="34" r="8" fill="#3a241a"/><path d="M22 42q10-6 20 0zM48 42q10-6 20 0z" fill="#fff"/>`],
   board: ["0 0 60 16", `<g ${L}><path d="M2 3q28 5 56 0v5q-28 5-56 0z" fill="#ffcb05"/><circle cx="14" cy="12" r="4" fill="#e3261b"/><circle cx="46" cy="12" r="4" fill="#e3261b"/></g>`]
 };
@@ -76,7 +75,7 @@ const hash = n => { n = Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d); return (n ^ n >>>
 class Scene {
   constructor(cv, st, color) {
     this.cv = cv; this.g = cv.getContext("2d"); this.color = color; this.len = st.text.length; this.end = this.len * M;
-    this.pos = 0; this.vel = 0; this.v = 0; this.cars = new Map(); this.fx = []; this.last = 0; this.S = THEME.stops.length - 1; this.up = THEME.env.indexOf("stairs") + .15; this.kickv = 0; this.hurt = 0; this.near = 0; this.knock = []; this.air = 0; this.idle = 0;
+    this.pos = 0; this.vel = 0; this.v = 0; this.cars = new Map(); this.fx = []; this.last = 0; this.S = THEME.stops.length - 1; this.up = THEME.env.indexOf("stairs") + .15; this.kickv = 0; this.hurt = 0; this.near = 0; this.knock = []; this.air = 0;
     let last = 0; const props = []; this.boxes = []; this.obs = [];
     for (let i = 0; i <= this.S; i++) {
       const z = this.end * i / this.S, Ln = this.end / this.S, e = THEME.env[i], n = "stop" + i, hall = ENV[e].wall;
@@ -120,7 +119,7 @@ class Scene {
     const S = new Set([...up, ...back].map(o => o.c)); const t = performance.now(); cars.forEach(c => c.seen = S.has(c)); return cars.filter(c => c.seen && !(c.hide > t));
   }
   add(k, o = {}) { this.fx.push({k, t:0, ...o}); }
-  key(ok) { if (ok) this.kickv = 1; else { this.hurt = .35; this.add("bump"); } this.idle = 0; }
+  key(ok) { if (ok) this.kickv = 1; else { this.hurt = .35; this.add("bump"); } }
   // 天空、太陽和遠景
   sky(g, W, H, e, hz, vx, cam) {
     const l = g.createLinearGradient(0, Math.min(0, hz - H * .5), 0, hz); e.sky.forEach((c, i) => l.addColorStop([0, .38, .8, 1][i], c)); g.fillStyle = l; g.fillRect(0, 0, W, H);
@@ -144,7 +143,6 @@ class Scene {
     if (!this.on) { this.pos = s.pos; this.on = true; }
     for (let i = 0; i < 4; i++) { const h = dt / 4; this.vel += ((s.pos - this.pos) * 18 - this.vel * 8.5) * h; this.pos += this.vel * h; }
     this.v += (Math.max(0, this.vel) - this.v) * Math.min(1, dt * 3); this.kickv *= Math.exp(-dt * 9); this.hurt = Math.max(0, this.hurt - dt);
-    this.idle = s.run && !s.spin && !s.hold2 ? this.idle + dt : 0;
     const still = calm.matches, fever = s.streak >= 30 && !s.auto, boost = s.auto || s.mash || s.dash ? 1 : 0, rush = Math.max(0, Math.min(1, (this.v - 1) / 4.5)), me = this.pos * M, mv = s.auto ? null : this.move(me);
     const F = H * (1.1 - .24 * rush - .12 * boost + (still ? 0 : .014 * this.kickv)), cam = me - CAR, cx = this.X(cam), sx = (this.X(cam + 2) - cx) / 2, cy = this.Y(cam), sy = (this.Y(cam + 2) - cy) / 2;
     const shake = still ? 0 : rush * 1.8 + boost * 4 + this.hurt * 10, hop = mv && !mv.o.hi && !still ? mv.h : 0, ox = W / 2 + (Math.random() - .5) * shake, oy = H * .36 + (Math.random() - .5) * shake + hop * H * .02;
@@ -202,9 +200,6 @@ class Scene {
     }
     this.knock = this.knock.filter(o => (o.t += dt) < .9);      // 被撞飛的同學，轉著圈往兩旁飛出去
     for (const o of this.knock) { const d = o.x < 0 ? -1 : 1, [x, y, k] = P(me + 1.5 + o.t * 9, o.x + d * o.t * 9, 5.5 * o.t * (1.5 - o.t)), i = man(o.c, "jump"), v = 1.4 * k; if (i.ok) { g.save(); g.translate(x, y - v * .7); g.rotate(d * o.t * 13); g.drawImage(i.c, -v / 2, -v * i.r / 2, v, v * i.r); g.restore(); } }
-    // 停太久，大手從上面伸下來要把人夾走（只有畫面，不扣分）
-    const grab = Math.max(0, Math.min(1, (this.idle - 2.5) / 2)), G = art("grab");
-    if (grab && G.ok) { const gw = H * .5, gh = gw * G.r, y = my - w * 1.5 - gh + (grab - 1) * H * .75 + Math.sin(now / 120) * 4; g.drawImage(G.c, mx - gw / 2, y, gw, gh); }
   }
   self(g, P, now, s, {me, mv, fever, boost, rush, still, H}) {
     const [mx, gy, k] = P(me), w = 1.5 * k, up = mv && !mv.o.hi ? mv.h * 1.25 * k : 0, low = mv && mv.o.hi && !fever ? mv.h : 0;

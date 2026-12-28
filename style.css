@@ -220,7 +220,6 @@ kbd{font:700 15px var(--mono);background:#fff;color:var(--ink);border:2px solid 
 @media(max-height:480px) and (pointer:coarse){.touch .after{inset:40px 0 0;padding:8px 10px;gap:10px}.touch .after>section{padding:8px 12px;overflow:auto;gap:2px}.touch .after>section>svg{display:none}.touch .after h2{font-size:20px}.touch .after h2 .num{font-size:38px}.touch .after dl{margin:2px 0;gap:5px}.touch .after dl div{padding:2px 8px}.touch .after dd{font-size:19px}.touch .after dt{font-size:12px}.touch .after h3{font-size:15px}}
 
 /* 造型 */
-.pair{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}.pair button{padding-inline:6px}
 .wdr{width:min(720px,100%);display:grid;gap:12px;justify-items:center}
 .skins{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;width:100%}.skins button{min-height:0;padding:6px 2px;border:2px solid #d3d8e4;border-radius:14px;background:#fffdf7;color:#14264a;display:grid;justify-items:center;gap:2px;font-size:13px;line-height:1.2}.skins svg{width:100%;height:62px}
 .skins [aria-pressed=true]{border-color:#14264a;background:#ffcb05}
@@ -245,3 +244,10 @@ kbd{font:700 15px var(--mono);background:#fff;color:var(--ink);border:2px solid 
 /* 成績排序 */
 .res{grid-template-rows:auto auto auto auto 1fr}.sort{display:flex;gap:8px;padding:14px 24px 0}.sort button{min-height:40px;padding:4px 16px;border:2px solid #14264a;border-radius:20px;background:#fff}.sort [aria-pressed=true]{background:#14264a;color:#fff}
 .list .top3>.num{background:#ffcb05;border-radius:6px;text-align:center}
+
+/* 開始畫面：練習放最上面，造型自己一格 */
+.home .play1{display:flex;align-items:center;gap:16px;margin-top:4px;font-size:15px;font-weight:700;line-height:1.5;text-shadow:0 1px 8px #0d1c3a}
+.home .play1 button{background:var(--y);border-color:var(--y);color:#14264a;font-size:clamp(22px,2vw,30px);font-weight:900;min-height:clamp(56px,8vh,76px);padding:0 1.5em;border-radius:16px;box-shadow:0 6px 0 #a87d00,0 14px 26px #0d1c3a80;white-space:nowrap}.home .play1 button:hover{background:#ffdb4d}
+.home .doors{grid-template-columns:1.9fr 1fr 1fr}.home .doors .two{grid-template-columns:1fr .7fr 1.3fr auto}
+.look{grid-template-columns:1fr auto;align-items:center}.look button{grid-column:1/-1}.look .now svg{width:52px;height:52px;display:block}
+@media(max-width:900px){.home .doors{grid-template-columns:1fr}.home .doors .two{grid-template-columns:1fr .8fr 1.3fr}}

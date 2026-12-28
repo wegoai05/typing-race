@@ -21,17 +21,18 @@ let cleanup = []; const leave = () => { cleanup.forEach(f => f()); cleanup = [];
 /* ---------- 首頁 ---------- */
 function home() {
   leave(); tab("role", null);
-  app.innerHTML = `<div class="home"><header>${coverArt()}<p class="clk"><span class="num">7:59</span>再一分鐘就上課</p><h1>打字<br>別遲到<em>！</em></h1><p>從校車一路跑到電腦教室，打得越快，越準時到。</p></header>
-  <div class="doors"><form id="join"><h2>加入比賽</h2><div class="two"><label>房號<input id="jc" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位數" required pattern="[0-9]{4}"></label><label>座號和名字<input id="jn" maxlength="10" autocomplete="off" placeholder="例如 07 小明" required></label><button class="go">出發</button></div></form>
+  app.innerHTML = `<div class="home"><header>${coverArt()}<p class="clk"><span class="num">7:59</span>再一分鐘就上課</p><h1>打字<br>別遲到<em>！</em></h1><p>從校車一路跑到電腦教室，打得越快，越準時到。</p><div class="play1"><button id="solo">開始練習</button><span>自己一個人也能玩，<br>和 41 位電腦同學比一場</span></div></header>
+  <div class="doors"><form id="join"><h2>加入比賽</h2><div class="two"><label>房號<input id="jc" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位數" required pattern="[0-9]{4}"></label><label>座號<input id="js" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="07" required pattern="[0-9]{1,2}" title="請填數字"></label><label>姓名<input id="jn" maxlength="9" autocomplete="off" placeholder="小明" required></label><button class="go">出發</button></div></form>
   <div class="alt"><div><h2>老師開房間</h2><p>投影給全班看，學生輸入房號加入</p></div><button id="host">開新房間</button></div>
-  <div class="alt"><div><h2>自己練習</h2><p>和 41 位電腦同學比一場</p></div><div class="pair"><button id="solo">開始練習</button><button id="skin">選造型</button></div></div>
-  ${FIREBASE_CONFIG ? "" : `<p class="note">這是試玩版，不能跨電腦連線。按「自己練習」可以看到學生和投影兩種畫面。</p>`}</div></div>`;
-  $("#jc").value = /^#\d{4}$/.test(location.hash) ? location.hash.slice(1) : ""; $("#jn").value = mem("name") || "";
-  $("#join").onsubmit = async e => { e.preventDefault(); const b = $("#join button"), n = $("#jn").value.trim(); if (!n) return; b.disabled = true; mem("name", n);
+  <div class="alt look"><div><h2>選造型</h2><p>換角色和書包顏色</p></div><span class="now">${av(myLook())}</span><button id="skin">打開造型櫃</button></div>
+  ${FIREBASE_CONFIG ? "" : `<p class="note">這是試玩版，不能跨電腦連線。按「開始練習」可以看到學生和投影兩種畫面。</p>`}</div></div>`;
+  $("#jc").value = /^#\d{4}$/.test(location.hash) ? location.hash.slice(1) : ""; const old = /^(\d{1,2})\s+(.+)$/.exec(mem("name") || ""); $("#js").value = old ? old[1] : ""; $("#jn").value = old ? old[2] : mem("name") || "";
+  for (const i of [$("#jc"), $("#js")]) i.oninput = i.onchange = e => { if (e.isComposing) return; const v = i.value.normalize("NFKC"); if (v !== i.value) i.value = v; };      // 輸入法打出的全形數字也收
+  $("#join").onsubmit = async e => { e.preventDefault(); const b = $("#join button"), w = $("#jn").value.trim(), n = $("#js").value.trim() + " " + w; if (!w) return; b.disabled = true; mem("name", n);
     try { await join(await online(), $("#jc").value, n); } catch (x) { fail(x); b.disabled = false; } };
   $("#host").onclick = async e => { e.target.disabled = true; try { await hostRoom(await online()); } catch (x) { fail(x); e.target.disabled = false; } };
   $("#solo").onclick = solo;
-  $("#skin").onclick = () => { const b = document.createElement("div"); b.className = "dress"; b.innerHTML = `<div><h2>選造型</h2><div class="mycar">${av(myLook())}</div><div class="wdr"></div><button class="go">好了</button></div>`; app.append(b); wardrobe($(".wdr", b), () => $(".mycar", b).innerHTML = av(myLook())); $(".go", b).onclick = () => b.remove(); };
+  $("#skin").onclick = () => { const b = document.createElement("div"); b.className = "dress"; b.innerHTML = `<div><h2>選造型</h2><div class="mycar">${av(myLook())}</div><div class="wdr"></div><button class="go">好了</button></div>`; app.append(b); wardrobe($(".wdr", b), () => $(".mycar", b).innerHTML = av(myLook())); $(".go", b).onclick = () => { b.remove(); $(".look .now").innerHTML = av(myLook()); }; };
 }
 const fail = x => { console.error(x); toast(x.user || (/quota|too-many/i.test(x.code || "") ? "短時間內新加入的電腦太多，請稍後再試" : "連不上伺服器，請檢查網路後再試一次")); };
 const oops = s => Object.assign(new Error(s), {user:s});
@@ -118,7 +119,7 @@ function evText(e) {
 const sndKey = (b, key, dflt, after) => { const show = () => { b.textContent = "音樂音效：" + (Sound.on ? "開" : "關"); b.setAttribute("aria-pressed", Sound.on); }; Sound.set((mem(key) ?? dflt) === "1"); show(); b.onclick = () => { mem(key, Sound.set(!Sound.on) ? "1" : "0"); show(); after?.(); }; };
 const at = f => Math.min(STOPS.length - 1, Math.floor(f * (STOPS.length - 1) + 1e-6));
 // 座號：名字裡的第一個數字，照數字大小排；沒寫座號的排最後
-const seat = n => { const m = /\d+/.exec(String(n).normalize("NFKC")); return m ? +m[0] : Infinity; };
+const seat = n => { const m = /^\s*(\d+)/.exec(String(n).normalize("NFKC")); return m ? +m[1] : Infinity; };
 const bySeat = L => L.map((a, i) => [a, seat(a.n), i]).sort((x, y) => x[1] === y[1] ? x[2] - y[2] : x[1] - y[1]).map(x => x[0]);
 function stage(E, root, soloBtn) {
   root.innerHTML = `<div class="stage"><div class="bar"><div class="num clock"></div><div class="lead"></div>${soloBtn ? `<button id="sw2">回到打字畫面</button>` : `<button id="snd2"></button><button id="end">結束比賽</button>`}</div><div class="track"></div><div class="kerb"></div><div class="tick"></div></div><div class="pop" hidden>${ico("officer")}<b>嗶！</b></div><div class="big num" hidden></div>`;
