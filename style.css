@@ -38,6 +38,13 @@ label{display:block;font-weight:700}
 .cvC{transform-origin:1130px 240px;animation:cvc 60s steps(60) infinite}@keyframes cvc{to{transform:rotate(360deg)}}
 .cvM path{stroke-dasharray:60 200;animation:cvm .7s linear infinite}@keyframes cvm{from{stroke-dashoffset:60}to{stroke-dashoffset:-120}}
 @media(prefers-reduced-motion:reduce){.cvF,.cvR,.cvC,.cvM path{animation:none}.cvF:first-child{opacity:1}}
+/* 先跑完的人看的畫面 */
+.after{position:absolute;inset:54px 0 0;z-index:8;background:var(--y);display:grid;grid-template-columns:minmax(300px,1fr) 2.2fr;gap:18px;padding:18px 24px;animation:aft .35s}@keyframes aft{from{opacity:0;transform:translateY(24px)}}
+.after>section{background:#fff;border-radius:18px;padding:18px 22px;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px}.after>section+section{align-items:stretch}
+.after>section>svg{flex:1;min-height:60px;max-height:230px;width:100%}.after h2{font-size:34px}.after h2 .num{font-size:84px;line-height:.9;color:var(--red)}.after p{font-weight:700}
+.after dl{margin:6px 0 0;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}.after dl div{background:#fff4c4;border-radius:10px;padding:6px 12px}.after dt{font-size:14px}.after dd{margin:0;font-size:28px;line-height:1.1}
+.after h3{margin:0;font-size:20px}.live{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--r),minmax(0,1fr));grid-auto-columns:1fr;gap:0 22px;font-size:clamp(11px,1.9vh,17px)}
+.live div{display:grid;grid-template-columns:1.8em 6.5em 1fr 5em;gap:8px;align-items:center;line-height:1.15;padding:0 6px;border-radius:5px;overflow:hidden;white-space:nowrap}.live .me{background:#ffe27a;font-weight:900}.live span{overflow:hidden;text-overflow:ellipsis}.live i{height:7px;background:#ece7d8;border-radius:4px;overflow:hidden}.live u{display:block;height:100%;background:currentColor;transition:width 1s linear}.live .c6{color:#9aa3b5}.live em{font-style:normal;text-align:right}
 /* 起跑倒數 */
 .count{position:absolute;left:0;right:0;top:28%;z-index:7;text-align:center;font-size:min(28vh,240px);line-height:1;color:#fff;-webkit-text-stroke:16px var(--ink);paint-order:stroke fill;animation:cnt .9s both;pointer-events:none}.count.now{color:var(--y)}.count.txt{font-size:min(15vh,130px);-webkit-text-stroke-width:12px}@keyframes cnt{from{transform:scale(1.9);opacity:0}25%{transform:none;opacity:1}}
 /* 老師準備 */
@@ -155,3 +162,9 @@ kbd{font:700 15px var(--mono);background:#fff;color:var(--ink);border:2px solid 
 @media(max-height:820px){.route{--i:32px}.words{height:calc(2*1.75em + 7px);padding-block:7px 0}.kb i{height:27px;line-height:23px}.kb{gap:3px}.kb div{gap:4px}.msg{min-height:25px;font-size:16px}.cover{font-size:22px;grid-auto-flow:column;gap:14px;align-items:center}.cover svg{height:64px}.cover .num{font-size:64px}.pod svg{width:100px}}
 @media(max-height:640px){.kb div:first-child{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.who2{color:var(--y);font-size:1.25em}.chalk .who2{color:var(--red)}.after .feud{font-size:15px}.flash div{line-height:1.35;text-align:center}
+/* 選賽道 */
+.cups{display:grid;gap:8px}.cup{display:grid;grid-template-columns:5em repeat(4,1fr);gap:8px;align-items:stretch}.cup>b{display:grid;align-content:center;line-height:1.2}.cup small{color:var(--red);font-size:14px;letter-spacing:1px}
+.cups button{min-height:58px;padding:5px 6px;border-width:2px;border-color:#d9d3c2;font-size:14px;line-height:1.2;font-weight:700}.cups button .num{display:block;font-size:24px;line-height:1.05}.cups>button{min-height:42px}
+.cups [aria-checked=true]{background:var(--y);border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}.peek{font-size:15px;min-height:5.5em;overflow-wrap:anywhere}.peek i{color:#5c564a}

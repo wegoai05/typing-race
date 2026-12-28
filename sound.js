@@ -48,10 +48,12 @@ const S = {
   use_caps: () => { bell(76, 0, .24); bell(72, .42, .24, 1.8); },                                     // 校內廣播，叮咚
   use_water: () => { whistle(0, .13); whistle(.2, .3); },                              // 短哨，教官要來了
   use_rocket: () => { honk(0, .13); honk(.2, .4); noise(.1, 1.2, .14, "lowpass", 200, {to:1500, a:.3}); tone("sawtooth", 60, .1, 1.3, .1, {to:190, a:.2}); },   // 叭叭，催油門
-  use_mush: () => { bell(91, 0, .16, .9); crunch(.3); crunch(.55); },                               // 烤箱叮一聲，咬麵包
-  bite: () => crunch(0, .2),
+  use_mush: () => { bell(91, 0, .16, .9); crunch(.3); [72, 76, 79, 76, 74, 77, 81, 77].concat([72, 76, 79, 84, 81, 84, 88, 91]).forEach((m, i) => { tone("square", hz(m), .5 + i * .11, .1, .05); tone("square", hz(m + 12), 2.26 + i * .11, .1, .045); }); },                               // 烤箱叮一聲，咬麵包
+  bite: () => crunch(0, .16),
+  bonk: () => { tone("sine", 620, 0, .16, .3, {to:180}); tone("square", 1250, .02, .1, .05, {to:2400}); noise(0, .07, .25, "lowpass", 1200); },          // 撞飛
   brake: () => { noise(0, .55, .16, "highpass", 3800, {to:2200, a:.02}); honk(.1, .1, .07); },                             // 到站放氣
   // 被打中
+  hit_bump: () => { tone("sine", 500, 0, .2, .3, {to:110}); noise(0, .14, .25, "lowpass", 900); },
   hit_banana: () => { tone("sine", 1500, 0, .5, .16, {to:280}); glass(.08, .1); tone("sine", 140, .5, .22, .4, {to:50}); noise(.5, .12, .25, "lowpass", 700); },      // 咻，咚
   hit_ink: () => { pat(0, .4); noise(.06, .7, .16, "bandpass", 1800, {to:600, q:.6, a:.05}); [.45, .62].forEach(t => noise(t, .1, .2, "bandpass", 850, {q:2.5, a:.015})); },     // 噗，咳咳
   hit_caps: () => { bell(76, 0, .2, .8); bell(72, .3, .2, 1); [.62, .74, .86].forEach(t => tap(t)); },              // 叮咚，敲講桌

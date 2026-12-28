@@ -6,9 +6,10 @@ const CFG = {
   levels: [
     {dur:1, shield:2000, max:99, atk:1, aim:{banana:5, ink:5, caps:3, water:5}},        // 多
     {dur:.8, shield:12000, max:6, atk:.7, aim:{banana:5, ink:5, caps:3, water:5}},      // 中
-    {dur:.6, shield:25000, max:3, atk:.35, aim:{banana:5, ink:5, caps:3, water:5}}      // 少
+    {dur:.6, shield:15000, max:3, atk:.12, aim:{banana:5, ink:5, caps:3, water:5}}      // 少
   ],
-  boxEvery: 35,      // 每隔幾個字元一個道具箱
+  boxEvery: 50,                    // 每隔幾個字元一個道具箱
+  refocus: 1000,                   // 道具結束後，最多給多久找回位置才繼續計算打字速度
   banana: 2000,      // 香蕉皮：暈眩時間
   water: 2500,       // 水球：暈眩時間
   chain: 700,        // 班導點名：一個接一個，隔多久點下一個
@@ -20,23 +21,23 @@ const CFG = {
   rocketMs: 5000, rocketMin: 18, rocketMax: 40,   // 校車：自動衝刺多久、最少和最多前進幾個字元（依自己的速度算）
   dashN: 8, dashMs: 1500, dashWin: 1000,          // 起跑加速：倒數到 1 的這段時間按 Enter，衝幾個字元、花多久
   handover: 1500,    // 校車快到站前多久，先讓學生看到接下來要打的字
-  restFrom: .35,     // 每個人每場都有一班校車：跑過全文多少之後的第一個道具箱
-  mushMs: 3000, mushMax: 20,          // 衝刺菇：連打多久、最多前進幾個字元
+  mushMs: 4000, mushMax: 32, mushFront: 16,          // 麵包（無敵星星）：狂按多久、後半段和前半段的人最多前進幾個字元
+  bump: 900,         // 被無敵的人撞到：跌倒多久。不算進每場被打中的次數
   tail: 3,           // 最後幾個字元一定要自己打
   skidAfter: 3, skid: 700             // 連續打錯幾次會打滑、打滑多久
 };
 const ITEMS = ["banana", "ink", "caps", "water", "rocket", "mush"];   // 名稱和圖案在 theme.js
-const FLAG = {banana:1, water:1, ink:2, caps:3, rocket:4, mush:5};
+const FLAG = {bump:1, banana:1, water:1, ink:2, caps:3, rocket:4, mush:5};
 
-const level = st => CFG.levels[st && st.lv] || CFG.levels[0], lasts = (kind, st) => CFG[kind === "caps" ? "capsMs" : kind] * level(st).dur;
+const level = st => CFG.levels[st && st.lv] || CFG.levels[0], lasts = (kind, st) => kind === "bump" ? CFG.bump : CFG[kind === "caps" ? "capsMs" : kind] * level(st).dur;
 
-// 依名次抽道具：前半段沒有，越後面越容易拿到水球和火箭
+// 依名次抽道具：人人都有，越後面越容易抽到強的（麵包、校車、哨子），領先的人多半是往後灑的牛奶瓶
+function odds(rank, n, waterOk, atk = 1) {
+  const q = n > 1 ? (rank - 1) / (n - 1) : 1, ahead = Math.min(1, (rank - 1) / 5), behind = Math.min(1, (n - rank) / 5);
+  return {banana:(90 - 85 * q) * behind * atk, ink:(14 + 6 * Math.sin(Math.PI * q)) * ahead * atk, caps:14 * ahead * atk, water:waterOk && q > .4 ? 60 * (q - .4) * atk : 0, mush:6 + 36 * q, rocket:2 + 34 * q * q};
+}
 function roll(rank, n, waterOk, rng = Math.random, atk = 1) {
-  if (n < 2) return null;
-  const q = (rank - 1) / (n - 1);
-  if (q < .5) return null;
-  const w = {mush:30, banana:22 * atk * Math.min(1, (n - rank) / 5), ink:14 * atk, caps:16 * atk, water: waterOk ? (4 + (q - .5) * 24) * atk : 0, rocket: q > .7 ? (q - .7) * 80 : 0};
-  let r = rng() * Object.values(w).reduce((a, b) => a + b, 0);
+  const w = odds(rank, n, waterOk, atk); let r = rng() * Object.values(w).reduce((a, b) => a + b, 0);
   for (const k in w) if ((r -= w[k]) < 0) return k;
   return "mush";
 }
@@ -60,35 +61,48 @@ class Racer {
     this.text = st.text; this.st = st; this.len = st.text.length;
     const o = old && old.r === st.round ? old : {};
     this.pos = o.p || 0; this.k = o.k || 0; this.e = o.e || 0; this.s = o.s || 0; this.t = o.t || 0;
-    this.streak = 0; this.miss = 0; this.freeze = 0; this.why = ""; this.inkTo = 0; this.capA = this.capB = 0;
-    this.auto = null; this.mash = null; this.item = null; this.safe = 0; this.rested = false; this.run = 0; this.tried = false;
+    this.streak = 0; this.best = 0; this.miss = 0; this.freeze = 0; this.why = ""; this.inkTo = 0; this.capA = this.capB = 0;
+    this.auto = null; this.mash = null; this.item = null; this.safe = 0; this.run = 0; this.most = CFG.mushMax; this.tried = false; this.grace = {key:"", to:0};
+    this.at = 0; this.hold = 0; this.typed = 0;
   }
-  packet() { return {r:this.st.round, p:this.pos, k:this.k, e:this.e, s:this.s, t:this.t}; }
+  packet() { return {r:this.st.round, p:this.pos, k:this.k, e:this.e, s:Math.round(this.s), t:this.t}; }
+  // 打字速度的計時：用道具、被道具影響的時間都累計到 s，不算進 WPM。剛恢復時多給一點時間找回位置，一開始打字就繼續計時
+  clock(now) {
+    const from = Math.max(this.at, this.st.startAt), on = this.at > 0; this.at = now;
+    if (!on || now <= from || this.t) return;
+    const end = this.capped() ? now : this.hold && this.typed < this.hold ? this.hold + CFG.refocus : this.hold;
+    this.s += Math.max(0, Math.min(now, end) - from);
+  }
+  get fair() { return !this.capped() && this.at >= this.inkTo; }      // 粉筆灰和大寫單字期間打的字，速度和正確率都不計
   want(i = this.pos) { const c = this.text[i] || ""; return i >= this.capA && i < this.capB ? c.toUpperCase() : c; }
-  hasBox(i, back) { return boxAt(i, this.len) && (back || !this.rested && i >= this.len * CFG.restFrom); }
   capped(i = this.pos) { return i >= this.capA && i < this.capB; }
   get cap() { return Math.max(this.pos, this.len - CFG.tail); }
   key(ch, now, rank, n, waterOk, rng) {
     if (this.t || now < this.st.startAt || now >= this.st.endAt) return "";
     this.tick(now);
     if (now < this.freeze) return "frozen";
+    const fair = this.fair;
     if (this.auto) { if (now < this.auto.at + this.auto.ms - CFG.handover) return ""; this.arrive(now); }
     if (this.mash) {
       if (ch.toLowerCase() !== this.mash.key) return "";
-      if (this.mash.n < CFG.mushMax && this.pos < this.len - CFG.tail) { this.mash.n++; this.pos++; }
+      if (this.mash.n < this.most && this.pos < this.len - CFG.tail) { this.mash.n++; this.pos++; }
       return "mash";
     }
+    if (now < this.grace.to && ch.toLowerCase() === this.grace.key && ch.toLowerCase() !== this.want().toLowerCase()) return "";      // 狂按剛結束，多按的幾下不算錯
     if (this.capped() ? ch !== this.want() : ch.toLowerCase() !== this.want().toLowerCase()) {      // 平常不分大小寫，被點名的單字才要大寫
-      this.e++; this.streak = 0;
+      this.typed = now; if (fair) this.e++;
+      this.streak = 0;
       if (++this.miss >= CFG.skidAfter) { this.miss = 0; this.freeze = now + CFG.skid; this.why = "skid"; return "skid"; }
       return "err";
     }
-    this.pos++; this.k++; this.streak++; this.miss = 0;
+    this.typed = now; if (fair) this.k++;
+    this.pos++; this.best = Math.max(this.best, ++this.streak); this.miss = 0;
     if (this.pos >= this.len) { this.t = Math.max(1, Math.round(now - this.st.startAt)); return "fin"; }
     if (this.st.items && !this.item && boxAt(this.pos, this.len)) {
       const back = n > 1 && (rank - 1) / (n - 1) >= .5;
-      this.item = !this.rested && this.hasBox(this.pos, false) ? "rocket" : roll(rank, n, waterOk, rng, level(this.st).atk);
-      if (this.item === "rocket") { this.rested = true; this.run = ride(this.k * 1000 / Math.max(1000, now - this.st.startAt - this.s), back); }
+      if (this.st.demo) { this.bag = this.bag?.length ? this.bag : [...ITEMS].sort(() => Math.random() - .5); this.item = this.bag.pop(); this.run = ride(this.k * 1000 / Math.max(1000, now - this.st.startAt - this.s), back); this.most = CFG.mushMax; return "item"; }      // 自己練習：每種道具輪流拿
+      this.item = roll(rank, n, waterOk, rng, level(this.st).atk);
+      this.run = ride(this.k * 1000 / Math.max(1000, now - this.st.startAt - this.s), back); this.most = back ? CFG.mushMax : CFG.mushFront;
       if (this.item) return "item";
     }
     return "ok";
@@ -97,34 +111,39 @@ class Racer {
   launch(now) {
     const d = this.st.startAt - now; if (this.tried || this.pos || d <= 0 || d > 3000) return "";
     this.tried = true; if (d > CFG.dashWin) return "early";
-    this.auto = {a:0, b:Math.min(CFG.dashN, this.len - CFG.tail), at:this.st.startAt, ms:CFG.dashMs, dash:true}; return "dash";
+    this.auto = {a:0, b:Math.min(CFG.dashN, this.len - CFG.tail), at:this.st.startAt, ms:CFG.dashMs, dash:true}; this.hold = this.st.startAt + CFG.dashMs; return "dash";
   }
   use(now, rng = Math.random) {
     const it = this.item;
     if (!it || this.t || this.auto || this.mash || now < this.freeze || now < this.st.startAt || now >= this.st.endAt) return null;
+    this.clock(now);
     if (it === "rocket" || it === "mush") {
       if (this.pos >= this.len - CFG.tail) return null;
       if (it === "rocket") this.auto = {a:this.pos, b:Math.min(this.pos + this.run, this.len - CFG.tail), at:now, ms:CFG.rocketMs};
       else this.mash = {key: rng() < .5 ? "f" : "j", to: now + CFG.mushMs, n:0};
+      this.hold = now + (it === "rocket" ? CFG.rocketMs : CFG.mushMs);
     }
     this.item = null;
     return it;
   }
-  arrive(now) { this.s += Math.min(this.auto.ms, Math.max(0, Math.round(now - this.auto.at))); this.pos = this.auto.b; this.auto = null; }      // 休息的時間不算進打字速度
+  arrive(now) { this.hold = Math.min(this.hold, now); this.pos = this.auto.b; this.auto = null; }
   tick(now) {
+    this.clock(now);
     if (this.auto) {
       const {a, b, at, ms} = this.auto, f = Math.max(0, Math.min(1, (now - at) / ms));
       this.pos = a + Math.floor((b - a) * f);
       if (f >= 1) this.arrive(now);
     }
-    if (this.mash && now >= this.mash.to) this.mash = null;
+    if (this.mash && now >= this.mash.to) { this.grace = {key:this.mash.key, to:now + 600}; this.mash = null; }
   }
   hit(kind, now) {
-    if (this.t || this.auto) return false;
+    if (this.t || this.auto || this.mash) return false;
+    this.clock(now);
+    if (kind === "bump") { this.freeze = Math.max(this.freeze, now + CFG.bump); this.why = kind; this.hold = this.freeze; return true; }
     if (kind === "banana" || kind === "water") {
-      const d = lasts(kind, this.st); this.freeze = Math.max(this.freeze, now + d); this.why = kind; this.s += d; this.mash = null; this.streak = 0;
+      const d = lasts(kind, this.st); this.freeze = Math.max(this.freeze, now + d); this.why = kind; this.hold = this.freeze; this.streak = 0;
       this.safe = now + d + this.st.shield;
-    } else if (kind === "ink") { this.inkTo = now + lasts(kind, this.st); this.safe = this.inkTo + this.st.shield; }
+    } else if (kind === "ink") { this.inkTo = this.hold = now + lasts(kind, this.st); this.safe = this.inkTo + this.st.shield; }
     else if (kind === "caps") {
       const re = /[A-Za-z][A-Za-z']*/g; re.lastIndex = this.pos + 1;      // 挑後面一個單字，整個字都要大寫
       let i = this.len, j = i, m; while ((m = re.exec(this.text))) if (m[0].length >= CFG.capsMin && this.text[m.index - 1] === " ") { i = m.index; j = i + m[0].length; break; }
@@ -146,7 +165,7 @@ function makeBots(n, taken = 0) {
 class Engine {
   constructor(net, code) {
     this.net = net; this.base = "rooms/" + code; this.code = code;
-    this.players = {}; this.prog = {}; this.used = {}; this.bots = []; this.fx = {}; this.guard = {}; this.hits = {}; this.ev = [];
+    this.players = {}; this.prog = {}; this.used = {}; this.bots = []; this.fx = {}; this.guard = {}; this.hits = {}; this.bumped = {}; this.was = null; this.ev = [];
     this.st = null; this.waterAt = 0; this.seq = 0; this.pending = []; this.onchange = () => {}; this.unsubs = [];
   }
   async open(st) {
@@ -171,7 +190,7 @@ class Engine {
     ];
   }
   close() { this.unsubs.forEach(f => f()); }
-  reset(k) { Object.assign(k, {p:0, k:0, e:0, s:0, t:0, f:0, item:null, useAt:0, box:0, rested:false, run:0, go:0}); }
+  reset(k) { Object.assign(k, {p:0, k:0, e:0, s:0, t:0, f:0, item:null, useAt:0, box:0, run:0, go:0}); }
   setBots(n) {
     n = Math.max(0, Math.min(55, n | 0));
     this.bots = this.bots.slice(0, n).concat(makeBots(n).slice(this.bots.length)); this.bots.forEach(b => this.reset(b)); this.roster(); this.onchange();
@@ -192,11 +211,11 @@ class Engine {
   async setState(patch) { this.st = {...this.st, ...patch}; await this.net.set(this.base + "/state", this.st); this.onchange(); }
   async start(o) {                       // o: text, title, limit(秒), items, lv(干擾程度), kb
     const now = this.net.now();
-    this.bots.forEach(b => this.reset(b)); this.fx = {}; this.guard = {}; this.hits = {}; this.ev = []; this.pending = []; this.waterAt = now + 5000 + 10000; this.results = null; this.bs = "";
+    this.bots.forEach(b => this.reset(b)); this.fx = {}; this.guard = {}; this.hits = {}; this.bumped = {}; this.was = null; this.ev = []; this.pending = []; this.waterAt = now + 5000 + 10000; this.results = null; this.bs = "";
     await this.net.set(this.base + "/results", null);
     await this.net.set(this.base + "/progress", null);
     await this.net.set(this.base + "/fx", null);
-    await this.setState({phase:"race", round:this.st.round + 1, text:o.text, title:o.title, items:o.items, lv:o.lv, shield:CFG.levels[o.lv].shield, kb:o.kb, startAt:now + 5000, endAt:now + 5000 + o.limit * 1000});
+    await this.setState({phase:"race", round:this.st.round + 1, text:o.text, title:o.title, items:o.items, demo:!!o.demo, lv:o.lv, shield:CFG.levels[o.lv].shield, kb:o.kb, startAt:now + 5000, endAt:now + 5000 + o.limit * 1000});
     this.last = now; this.publish(now);
   }
   lobby() { return this.setState({phase:"lobby"}); }
@@ -214,12 +233,13 @@ class Engine {
     if (!me || !(kind in FLAG)) return;
     if (kind === "rocket" || kind === "mush") {
       const d = kind === "rocket" ? CFG.rocketMs : CFG.mushMs;
-      this.fx[id] = {k:kind, to:now + d}; if (kind === "rocket") this.guard[id] = now + d;
+      this.fx[id] = {k:kind, to:now + d}; this.guard[id] = Math.max(this.guard[id] || 0, now + d);
       return this.say(kind, me.n, [], id);
     }
     if (kind === "water") { this.waterAt = now + CFG.waterCd; this.pending.push({at:now + CFG.waterFly, id}); return this.say("fly", me.n, [], id); }
     // 從自己往外找最近的幾個人：牛奶往後灑，其他往前
-    const i = R.indexOf(me), side = kind === "banana" ? R.slice(i + 1) : R.slice(0, i).reverse();
+    const i = R.indexOf(me), ahead = R.slice(0, i).reverse().filter(x => !x.t), behind = R.slice(i + 1);
+    const side = kind === "banana" ? (behind.length || !this.st.demo ? behind : ahead) : ahead.length || !this.st.demo ? ahead : behind;      // 練習時，那個方向沒人就換另一邊
     const T = side.filter(x => !x.t && x.on && this.canHit(x, now)).slice(0, level(this.st).aim[kind]);
     if (kind === "caps") T.forEach((x, n) => n ? this.pending.push({at:now + n * CFG.chain, hit:x.id, k:kind, by:me.n}) : this.strike(kind, x, now, me.n));
     else T.forEach(x => this.strike(kind, x, now, me.n));
@@ -231,21 +251,32 @@ class Engine {
     const R = this.ranked(), T = R.filter(x => !x.t && x.on).slice(0, 10).filter(x => x.id !== w.id && this.canHit(x, now)).slice(0, level(this.st).aim.water);   // 前五名若還在無敵，就輪到後面幾位
     T.forEach(x => this.strike("water", x, now, (R.find(y => y.id === w.id) || {n:""}).n)); this.say("water", (R.find(x => x.id === w.id) || {n:"?"}).n, T.map(x => x.n), w.id);
   }
+  // 無敵衝刺：這一小段時間內被他超過的人都會被撞倒
+  ram(now) {
+    const A = this.all(), was = this.was || {}; this.was = Object.fromEntries(A.map(a => [a.id, a.p]));
+    for (const a of A) {
+      const f = this.fx[a.id]; if (!f || f.k !== "mush" || f.to < now - 300 || a.t) continue;
+      const T = A.filter(x => x.id !== a.id && !x.t && x.on && was[x.id] >= was[a.id] && x.p < a.p && x.p > 0 && !(this.bumped[x.id] > now) && !(this.fx[x.id] && this.fx[x.id].to > now && FLAG[this.fx[x.id].k] > 3));
+      T.forEach(x => { this.bumped[x.id] = now + 4000; const b = this.bots.find(y => y.id === x.id); if (b) { b.f = Math.max(b.f, now + CFG.bump); b.s += CFG.bump; } else this.net.set(this.base + "/fx/" + x.id, {r:this.st.round, i:++this.seq + "-" + now, k:"bump", b:a.n}); if (!(this.fx[x.id]?.to > now)) this.fx[x.id] = {k:"bump", to:now + CFG.bump}; });
+      if (T.length) this.say("bump", a.n, T.slice(0, 5).map(x => x.n), a.id);
+    }
+  }
   stepBots(now, dt) {
     const len = this.st.text.length, R = this.ranked();
     for (const b of this.bots) {
       if (b.t || now < b.f) continue;
       if (!b.go) { b.go = 1; if (Math.random() < .3) b.p += CFG.dashN; }      // 有三成的電腦同學會起跑加速
       const fx = this.fx[b.id], on = fx && fx.to > now ? fx.k : "", was = b.p, lim = Math.max(b.p, len - CFG.tail);
+      if (on) b.s += dt;
       if (on === "rocket") b.p = Math.min(lim, b.p + dt * b.run / CFG.rocketMs);
-      else if (on === "mush") b.p = Math.min(lim, b.p + dt * .0058);
+      else if (on === "mush") b.p = Math.min(lim, b.p + dt * b.most / CFG.mushMs * .8);
       else {
         const d = dt / 1000 * b.cps * (on ? .55 : 1) * (.7 + Math.random() * .6);
-        b.p += d; b.k += d; b.e += d * .05;
+        b.p += d; if (!on) { b.k += d; b.e += d * .05; }
         const box = Math.floor(b.p / CFG.boxEvery);
         if (this.st.items && !b.item && box > Math.floor(was / CFG.boxEvery) && boxAt(box * CFG.boxEvery, len)) {
           const rk = R.findIndex(x => x.id === b.id), back = R.length > 1 && rk / (R.length - 1) >= .5;
-          b.item = !b.rested && b.p >= len * CFG.restFrom ? "rocket" : roll(rk + 1, R.length, now > this.waterAt, Math.random, level(this.st).atk); if (b.item === "rocket") { b.rested = true; b.run = ride(b.cps, back); } b.useAt = now + 1000 + Math.random() * 4000;
+          b.item = roll(rk + 1, R.length, now > this.waterAt, Math.random, level(this.st).atk); b.run = ride(b.cps, back); b.most = back ? CFG.mushMax : CFG.mushFront; b.useAt = now + 1000 + Math.random() * 4000;
         }
       }
       if (b.p >= len) { b.p = len; b.t = Math.round(now - this.st.startAt); continue; }
@@ -256,7 +287,7 @@ class Engine {
     const now = this.net.now(); let dt = Math.min(1500, now - this.last); this.last = now;
     if (!this.st || this.st.phase !== "race" || now < this.st.startAt) return;
     if (now < this.st.endAt) {
-      this.stepBots(now, dt);
+      this.stepBots(now, dt); this.ram(now);
       const due = this.pending.filter(w => w.at <= now); this.pending = this.pending.filter(w => w.at > now); due.forEach(w => w.hit ? this.late(w, now) : this.splash(w, now));
     }
     if (now - (this.pubAt || 0) > 900) this.publish(now);
@@ -278,5 +309,5 @@ class Engine {
     await this.setState({});
   }
 }
-globalThis.Core = {CFG, ITEMS, FLAG, roll, boxAt, cleanText, stats, Racer, Engine, makeBots};
+globalThis.Core = {CFG, odds, ITEMS, FLAG, roll, boxAt, cleanText, stats, Racer, Engine, makeBots};
 })();
