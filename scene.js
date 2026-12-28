@@ -16,7 +16,8 @@ const mix = (c, f, t) => { const n = Math.round(t * 16), k = c + f + n; return m
 const COL = ["#ff4d3d", "#3d9bff", "#ffd21f", "#2fbf70", "#ff8a1f", "#b56bf0", "#f4f4f4", "#ff7ab8", "#22c9c9", "#a5d32a"], HAIR = ["#1f1a1a", "#3a241a", "#2b211c", "#4a2f1d"];
 const SKIN = "#f2c39b", NAVY = "#24304f", L = 'stroke="#15130f" stroke-width="1.6" stroke-linejoin="round"';
 // 學生背影。f：0 到 3 是跑步的四格，jump 跳、slide 滑、ride 滑板、stand 站著
-function runner(c, f) {
+function runner(id, f) {
+  const [c, skin] = globalThis.Skins ? Skins.part(id) : [id, 0], A = skin ? Skins.list[skin] : null, SKIN = A ? A.leg : "#f2c39b";
   const hair = HAIR[c % 4], tail = c % 2, sw = {0:-3, 1:0, 2:3, 3:0}[f] || 0;
   const down = x => `<path d="M${x - 4} 62h8l-1 26h-6z" fill="${SKIN}" ${L}/><path d="M${x - 5} 82h9v6h-9z" fill="#fff" ${L}/><path d="M${x - 6} 87h11v7h-11z" fill="${COL[c]}" ${L}/>`;
   const up = x => `<path d="M${x - 5} 62h10v13h-10z" fill="${SKIN}" ${L}/><path d="M${x - 6} 70h12v14q-6 5-12 0z" fill="#fff" ${L}/><path d="M${x - 4} 73h8v9q-4 3-8 0z" fill="${COL[c]}"/>`;
@@ -24,7 +25,7 @@ function runner(c, f) {
   const legs = f === 0 ? down(26) + up(39) : f === 2 ? up(25) + down(38) : f === "jump" ? up(23) + up(41) : f === "ride" || f === "stand" ? down(25) + down(39) : down(28) + up(37);
   const arms = f === "jump" || f === "ride" ? arm(-1, 1) + arm(1, 1) : f === "stand" ? arm(-1, 0) + arm(1, 0) : f === 0 ? arm(-1, 1) + arm(1, 0) : f === 2 ? arm(-1, 0) + arm(1, 1) : arm(-1, 0) + arm(1, 0);
   return `${legs}<path d="M19 54h26l2 13H33l-1-3-1 3H17z" fill="${NAVY}" ${L}/>${arms}<path d="M19 34q13-6 26 0v23H19z" fill="#fff" ${L}/><rect x="17" y="31" width="30" height="27" rx="7" fill="${COL[c]}" ${L}/><path d="M22 45h20v10H22z" fill="#0002" ${L}/><path d="M28 28h8v5h-8z" fill="none" ${L}/><path d="M29 48h6" stroke="#fff" stroke-width="2"/>
-  <circle cx="19" cy="18" r="3" fill="${SKIN}" ${L}/><circle cx="45" cy="18" r="3" fill="${SKIN}" ${L}/><circle cx="32" cy="16" r="13" fill="${hair}" ${L}/><path d="M24 26q8 5 16 0v4q-8 3-16 0z" fill="${SKIN}"/><path d="M25 8q6-4 12-1" stroke="#fff5" stroke-width="2.5" fill="none" stroke-linecap="round"/>${tail ? `<path d="M${32 + sw} 12q${7 + sw} 12 ${sw} 24q-8-8-6-24z" fill="${hair}" ${L}/><circle cx="32" cy="12" r="3.5" fill="${COL[c]}" ${L}/>` : `<path d="M30 3l3-3 1 4 4-2-1 4z" fill="${hair}"/>`}`;
+  ${A ? A.tail + A.back : `<circle cx="19" cy="18" r="3" fill="${SKIN}" ${L}/><circle cx="45" cy="18" r="3" fill="${SKIN}" ${L}/><circle cx="32" cy="16" r="13" fill="${hair}" ${L}/><path d="M24 26q8 5 16 0v4q-8 3-16 0z" fill="${SKIN}"/><path d="M25 8q6-4 12-1" stroke="#fff5" stroke-width="2.5" fill="none" stroke-linecap="round"/>${tail ? `<path d="M${32 + sw} 12q${7 + sw} 12 ${sw} 24q-8-8-6-24z" fill="${hair}" ${L}/><circle cx="32" cy="12" r="3.5" fill="${COL[c]}" ${L}/>` : `<path d="M30 3l3-3 1 4 4-2-1 4z" fill="${hair}"/>`}`}`;
 }
 const ART = {
   tree: ["0 0 104 122", `<path d="M48 120l2-50h6l2 50z" fill="#3b2a35"/><g fill="#41714a"><circle cx="53" cy="42" r="36"/><circle cx="27" cy="62" r="25"/><circle cx="78" cy="64" r="25"/></g><path d="M27 62a25 25 0 0 0 50 14 25 25 0 0 0 25-12 25 25 0 0 1-49 14A25 25 0 0 1 2 62a25 25 0 0 0 25 25z" fill="#2c5442"/><path d="M28 18a36 36 0 0 1 58 10q-20-10-30 6-14-16-28-16zM6 50a25 25 0 0 1 20-13q-4 12-20 13z" fill="#93b05c"/>`],
@@ -61,7 +62,7 @@ function pic(id, box, body, size = 260, lit = 0) {
   const o = pics[id] = {r:h / w, ok:false}; i.onload = () => { const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; c.getContext("2d").drawImage(i, 0, 0); if (lit) light(c, lit); o.c = c; o.ok = true; }; return o;
 }
 const LIT = {tree:.9, lamp:.4, bus:.6, cone:.7, bags:.7, pail:.7, chair:.7, bar:.4};
-const art = n => pics[n] || pic(n, ...(ART[n] || THEME.art[n]), /^stop/.test(n) ? 520 : 300, LIT[n] || (/^stop/.test(n) ? .75 : 0)), man = (c, f) => pics["m" + c + f] || pic("m" + c + f, "0 0 64 96", runner(c, f), 380, .6);
+const art = n => pics[n] || pic(n, ...(ART[n] || THEME.art[n]), /^stop/.test(n) ? 520 : 300, LIT[n] || (/^stop/.test(n) ? .75 : 0)), man = (c, f) => pics["m" + c + f] || pic("m" + c + f, c % 1 ? "0 -20 64 116" : "0 0 64 96", runner(c, f), c % 1 ? 460 : 380, .6);
 const back = n => pics["back" + n] || pic("back" + n, ...BACK[n], n === "main" ? 900 : 1600);
 // 太陽光暈先畫成小圖再放大，比每一格重算漸層省力
 const glows = [], glow = n => glows[n] || (glows[n] = (() => {
@@ -88,7 +89,7 @@ class Scene {
       const box = st.items && Core.boxAt(i, this.len); if (box) this.boxes.push(i);
       if (st.text[i] === " " && i - last > 14 && i < this.len - 3 && !Core.boxAt(i, this.len) && !Core.boxAt(i + 1, this.len)) { last = i; const h = hash(i), hi = h % 10 > 5; this.obs.push({i, z:(i + .55) * M, hi, a:hi ? (h % 10 > 7 ? "bar" : "hand") : LOW[h % 4], s:h & 16 ? 1 : -1}); }
     }
-    this.q = Math.min(1.5, devicePixelRatio || 1); this.slow = 0; Object.keys(BACK).forEach(back); Object.keys(ART).forEach(art); Object.keys(THEME.art).forEach(art); for (let c = 0; c < 10; c++) for (const f of [0, 1, 2, 3, "jump", "stand"]) man(c, f); man(color, "ride");
+    this.q = Math.min(1.5, devicePixelRatio || 1); this.slow = 0; Object.keys(BACK).forEach(back); Object.keys(ART).forEach(art); Object.keys(THEME.art).forEach(art); for (let c = 0; c < 10; c++) for (const f of [0, 1, 2, 3, "jump", "stand"]) man(c, f); for (const f of [0, 1, 2, 3, "jump", "stand", "ride"]) man(color, f);
   }
   X(z) { return 26 * Math.sin(z / 150) + 11 * Math.sin(z / 63); }
   Y(z) { const c = Math.max(0, Math.min(1, (z / this.end * this.S - this.up) / .8)); return 4 * Math.sin(z / 95) + 1.5 * Math.sin(z / 43) + 26 * c * c * (3 - 2 * c); }

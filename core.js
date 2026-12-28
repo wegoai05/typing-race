@@ -15,11 +15,11 @@ const CFG = {
   chain: 700,        // 班導點名：一個接一個，隔多久點下一個
   waterFly: 1200,    // 水球飛行時間
   waterCd: 12000,    // 全場兩顆水球之間至少隔多久
-  ink: 5000,         // 粉筆灰：遮住畫面多久
+  ink: 4000,         // 粉筆灰：遮住畫面多久
   capsMin: 4,        // 大寫：挑下一個至少幾個字母的單字
   capsMs: 4000,      // 大寫大約影響多久（用來計算無敵時間）
   rocketMs: 5000, rocketMin: 18, rocketMax: 40,   // 校車：自動衝刺多久、最少和最多前進幾個字元（依自己的速度算）
-  dashN: 8, dashMs: 1500, dashWin: 1000,          // 起跑加速：倒數到 1 的這段時間按 Enter，衝幾個字元、花多久
+  dashN: 8, dashMs: 1500, dashWin: 1000, dashPre: 200,      // 起跑加速：出現「跑！」後 dashWin 毫秒內按 Enter 才算（早 dashPre 毫秒以內也算準），衝幾個字元、花多久
   handover: 1500,    // 校車快到站前多久，先讓學生看到接下來要打的字
   mushMs: 4000, mushMax: 32, mushFront: 16,          // 麵包（無敵星星）：狂按多久、後半段和前半段的人最多前進幾個字元
   bump: 900,         // 被無敵的人撞到：跌倒多久。不算進每場被打中的次數
@@ -109,9 +109,10 @@ class Racer {
   }
   // 起跑加速：每場只能試一次，太早按就沒有
   launch(now) {
-    const d = this.st.startAt - now; if (this.tried || this.pos || d <= 0 || d > 3000) return "";
-    this.tried = true; if (d > CFG.dashWin) return "early";
-    this.auto = {a:0, b:Math.min(CFG.dashN, this.len - CFG.tail), at:this.st.startAt, ms:CFG.dashMs, dash:true}; this.hold = this.st.startAt + CFG.dashMs; return "dash";
+    const d = this.st.startAt - now; if (this.tried || this.pos > 3 || this.t || this.auto || d < -CFG.dashWin || d > 3000) return "";
+    this.tried = true; if (d > CFG.dashPre) return "early";
+    this.clock(now); const at = Math.max(now, this.st.startAt);
+    this.auto = {a:this.pos, b:Math.min(this.pos + CFG.dashN, this.len - CFG.tail), at, ms:CFG.dashMs, dash:true}; this.hold = at + CFG.dashMs; return "dash";
   }
   use(now, rng = Math.random) {
     const it = this.item;
@@ -194,14 +195,14 @@ class Engine {
   setBots(n, names) {      // names：自己練習時用的角色名單，每場隨機抽
     n = Math.max(0, Math.min(55, n | 0));
     this.bots = this.bots.slice(0, n).concat(makeBots(n).slice(this.bots.length)); this.bots.forEach(b => this.reset(b));
-    if (names) { const L = [...names]; this.bots.forEach(b => { if (L.length) b.n = L.splice(Math.random() * L.length | 0, 1)[0]; }); }
+    if (names) { const L = [...names]; this.bots.forEach(b => { if (L.length) b.n = L.splice(Math.random() * L.length | 0, 1)[0]; b.c = (b.c | 0) + (Math.random() < .2 ? (1 + (Math.random() * 8 | 0)) / 100 : 0); }); }      // 約兩成穿獎勵造型，讓大家看到有哪些
     this.roster(); this.onchange();
   }
   all() {
     const r = this.st.round, L = [];
     for (const id in this.players) {
       const a = this.players[id], q = this.prog[id], p = q && q.r === r ? q : {p:0, k:0, e:0, s:0, t:0};
-      L.push({id, n:String(a.n), c:a.c | 0, on:a.on !== false, p:Math.min(p.p, this.st.text.length), k:p.k, e:p.e, s:p.s, t:p.t});
+      L.push({id, n:String(a.n), c:+a.c || 0, on:a.on !== false, p:Math.min(p.p, this.st.text.length), k:p.k, e:p.e, s:p.s, t:p.t});
     }
     return L.concat(this.bots.map(b => ({id:b.id, n:b.n, c:b.c, on:true, bot:true, p:Math.floor(b.p || 0), k:Math.floor(b.k || 0), e:Math.floor(b.e || 0), s:b.s || 0, t:b.t || 0})));
   }
