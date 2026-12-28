@@ -1,0 +1,322 @@
+(() => {
+const {CFG, FLAG, cleanText, stats, Racer, Engine} = Core, app = document.getElementById("app"), {items:ITEMS, stops:STOPS} = THEME;
+const $ = (s, r = document) => r.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const ico = (n, c = "") => `<svg class="${c}" aria-hidden="true"><use href="#${n}"/></svg>`;
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return (s / 60 | 0) + ":" + String(s % 60).padStart(2, "0"); };
+const KIND = {1:"banana", 2:"ink", 3:"caps", 4:"rocket", 5:"mush"};
+const mem = (k, v) => { try { return v === undefined ? localStorage.getItem("tr." + k) : v === null ? localStorage.removeItem("tr." + k) : localStorage.setItem("tr." + k, v); } catch { return null; } };
+const tab = (k, v) => { try { return v === undefined ? sessionStorage.getItem("tr." + k) : v === null ? sessionStorage.removeItem("tr." + k) : sessionStorage.setItem("tr." + k, v); } catch { return null; } };
+let tt; const toast = s => { const t = $("#toast"); t.textContent = s; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 4000); };
+const online = () => FIREBASE_CONFIG ? Net.cloud(FIREBASE_CONFIG) : Promise.resolve(Net.local());
+
+// 分頁被蓋住時，瀏覽器會放慢計時器；用 Worker 計時，老師切換視窗時比賽才不會停
+function ticker(f, ms) {
+  try { const w = new Worker(URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms})`]))); w.onmessage = f; w.onerror = () => { w.terminate(); setInterval(f, ms); }; return () => w.terminate(); }
+  catch { const i = setInterval(f, ms); return () => clearInterval(i); }
+}
+let cleanup = []; const leave = () => { cleanup.forEach(f => f()); cleanup = []; };
+
+/* ---------- 首頁 ---------- */
+function home() {
+  leave(); tab("role", null);
+  app.innerHTML = `<div class="home"><header><h1>打字賽車</h1><p>從校車一路衝到電腦教室，打得越快，車子跑得越前面。落後了也別放棄，前面有道具。</p></header>
+  <div><div class="kerb"></div><div class="scene"><i style="top:33%"></i><i style="top:66%"></i>
+  ${[[0, 62, 2], [1, 34, 35], [2, 10, 67]].map(([c, l, t], i) => `<svg class="c${[0, 2, 1][c]}" style="left:${l}%;top:${t}%;animation-delay:-${i * 1.7}s"><use href="#car"/></svg>`).join("")}
+  <svg class="it" style="left:52%;top:43%"><use href="#banana"/></svg><svg class="it" style="left:84%;top:8%"><use href="#water"/></svg><svg class="it" style="left:31%;top:73%"><use href="#mush"/></svg></div><div class="kerb"></div></div>
+  <div class="doors"><form id="join"><h2>加入比賽</h2><div class="two"><label>房號<input id="jc" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位數" required pattern="[0-9]{4}"></label><label>座號和名字<input id="jn" maxlength="10" autocomplete="off" placeholder="例如 07 小明" required></label></div><button class="go">出發</button></form>
+  <div><h2>老師開房間</h2><p>投影賽道給全班看，學生輸入房號就能加入。</p><button id="host">開新房間</button></div>
+  <div><h2>自己練習</h2><p>和 41 位電腦車手比一場。</p><button id="solo">開始練習</button></div>
+  ${FIREBASE_CONFIG ? "" : `<p class="note">這是試玩版，還不能跨電腦連線。想看老師和學生兩種畫面，可以按「自己練習」，比賽中能切換到投影畫面。</p>`}</div></div>`;
+  $("#jc").value = /^#\d{4}$/.test(location.hash) ? location.hash.slice(1) : ""; $("#jn").value = mem("name") || "";
+  $("#join").onsubmit = async e => { e.preventDefault(); const b = $("#join button"), n = $("#jn").value.trim(); if (!n) return; b.disabled = true; mem("name", n);
+    try { await join(await online(), $("#jc").value, n); } catch (x) { fail(x); b.disabled = false; } };
+  $("#host").onclick = async e => { e.target.disabled = true; try { await hostRoom(await online()); } catch (x) { fail(x); e.target.disabled = false; } };
+  $("#solo").onclick = solo;
+}
+const fail = x => { console.error(x); toast(x.user || (/quota|too-many/i.test(x.code || "") ? "短時間內新加入的電腦太多，請稍後再試" : "連不上伺服器，請檢查網路後再試一次")); };
+const oops = s => Object.assign(new Error(s), {user:s});
+
+/* ---------- 老師 ---------- */
+async function hostRoom(net, code) {
+  let old = false;
+  if (code) old = (await net.get(`rooms/${code}/host`)) === net.me;
+  if (!old) {
+    const prev = mem("room"); if (prev && (await net.get(`rooms/${prev}/host`)) === net.me) await net.set("rooms/" + prev, null);
+    for (let i = 0; ; i++) {
+      code = String(1000 + Math.random() * 9000 | 0);
+      const at = await net.get(`rooms/${code}/at`);
+      if (!at || at < net.now() - 432e5) break;
+      if (i > 20) throw oops("目前房間都滿了，請稍後再試");
+    }
+  }
+  const E = new Engine(net, code);
+  if (old) await E.open();
+  else {
+    const st = {phase:"lobby", round:0, text:"", title:""};
+    if (net.kind === "cloud") await net.set("rooms/" + code, {host:net.me, at:net.now(), state:st});
+    else { await net.set("rooms/" + code, null); await net.set(`rooms/${code}/host`, net.me); await net.set(`rooms/${code}/at`, net.now()); await net.set(`rooms/${code}/state`, st); }
+    await E.open(st);
+  }
+  leave(); mem("room", code); tab("role", "host:" + code);
+  cleanup.push(() => E.close(), ticker(() => E.tick(), 250));
+  hostView(E, app);
+}
+const opt = {}; try { Object.assign(opt, JSON.parse(mem("opt") || "{}")); } catch {}
+
+function hostView(E, root, soloBtn) {
+  let phase = "", raf;
+  const draw = () => { if (E.st.phase !== phase) { phase = E.st.phase; clearInterval(raf); ({lobby:setup, race:() => { raf = stage(E, root, soloBtn); }, done:() => results(root, E.results || [], {E, soloBtn})})[phase](); } else if (phase === "lobby") chips(); };
+  const setup = () => {
+    root.innerHTML = `<div class="setup"><form><h2>這場比賽</h2>
+    <label>文章<select id="tx">${[1, 2, 3].map(l => `<optgroup label="${LEVELS[l]}">${TEXTS.map((t, i) => t.lv === l ? `<option value="${i}">${esc(t.t)}（${t.x.length} 字元）</option>` : "").join("")}</optgroup>`).join("")}<option value="own">貼上自己的文章</option></select></label>
+    <label id="ownl" hidden>自己的文章<textarea id="own" rows="5" placeholder="貼上英文，50 到 1500 字元"></textarea></label>
+    <div class="row"><label>時間上限<select id="lim">${[2, 3, 4, 5, 8].map(m => `<option value="${m * 60}">${m} 分鐘</option>`).join("")}</select></label><label>電腦車手<input id="bn" type="number" min="0" max="55" value="${E.bots.length}"></label></div>
+    <label class="chk"><input type="checkbox" id="it">開啟道具</label>
+    <label>被打中之後的無敵時間<select id="sh">${[0, 1, 2, 3, 5].map(s => `<option value="${s}">${s} 秒</option>`).join("")}</select></label>
+    <label class="chk"><input type="checkbox" id="kb">顯示鍵盤和手指提示</label>
+    <button class="go">開始比賽</button><button type="button" class="txt" id="bye">關閉房間</button></form>
+    <section><h2>房號</h2><div class="num code">${E.code}</div><p class="url">${location.protocol === "file:" || !FIREBASE_CONFIG ? "試玩版：在同一台電腦再開一個分頁，輸入房號加入" : esc(location.host + location.pathname.replace(/index\.html$/, ""))}</p><h2 id="cnt"></h2><div class="chips"></div></section></div>`;
+    $("#tx", root).value = opt.tx ?? "4"; $("#lim", root).value = opt.lim || "300"; $("#it", root).checked = opt.it ?? true; $("#sh", root).value = opt.sh ?? "2"; $("#kb", root).checked = opt.kb ?? true; $("#own", root).value = opt.own || "";
+    const own = () => $("#ownl", root).hidden = $("#tx", root).value !== "own"; own(); $("#tx", root).onchange = own;
+    $("#bn", root).onchange = e => { E.setBots(+e.target.value); e.target.value = E.bots.length; };
+    $("#bye", root).onclick = async () => { E.close(); await E.net.set("rooms/" + E.code, null); mem("room", null); home(); };
+    $("form", root).onsubmit = e => {
+      e.preventDefault(); const v = $("#tx", root).value;
+      Object.assign(opt, {tx:v, lim:$("#lim", root).value, it:$("#it", root).checked, sh:$("#sh", root).value, kb:$("#kb", root).checked, own:$("#own", root).value}); mem("opt", JSON.stringify(opt));
+      const t = v === "own" ? {t:"自訂文章", x:cleanText(opt.own)} : TEXTS[v];
+      if (t.x.length < 50 || t.x.length > 1500) return toast(`文章要 50 到 1500 個英文字元，現在是 ${t.x.length} 個`);
+      if (+$("#bn", root).value !== E.bots.length) E.setBots(+$("#bn", root).value);
+      if (!E.all().length) return toast("還沒有人加入，也可以先加幾位電腦車手試跑");
+      $("button.go", root).disabled = true;
+      E.start({text:t.x, title:t.t, limit:+opt.lim, items:opt.it, shield:opt.sh * 1000, kb:opt.kb}).catch(fail);
+    };
+    chips();
+  };
+  const chips = () => {
+    const L = E.all(); $("#cnt", root).textContent = L.length ? `已加入 ${L.length} 位（點名字可以移除）` : "等學生加入";
+    const c = $(".chips", root); c.innerHTML = L.map(a => `<button type="button" class="${a.on ? "" : "off"}" data-i="${esc(a.id)}"><svg class="c${a.c}"><use href="#car"/></svg>${esc(a.n)}</button>`).join("");
+    c.onclick = e => { const b = e.target.closest("button"); if (!b) return; const id = b.dataset.i; if (id.startsWith("bot")) { E.bots = E.bots.filter(x => x.id !== id); E.bots.forEach((x, i) => x.id = "bot" + i); $("#bn", root).value = E.bots.length; E.roster(); chips(); } else E.kick(id); };
+  };
+  E.onchange = draw; draw(); cleanup.push(() => clearInterval(raf));
+}
+
+const laneHTML = a => `<div class="lane"><span class="r"></span><span class="nm">${esc(a.n)}</span><div class="run"><div class="mv"><svg class="car c${a.c}"><use href="#car"/></svg><span></span></div></div></div>`;
+function setLane(el, rank, frac, fl) {
+  $(".r", el).textContent = rank; el.classList.toggle("top", rank <= 3);
+  const mv = $(".mv", el); mv.style.transform = `translateX(${(100 * frac).toFixed(2)}%)`; mv.classList.toggle("stun", fl === 1);
+  const s = mv.lastElementChild; if (s.dataset.f != fl) { s.dataset.f = fl; s.innerHTML = fl > 1 ? ico(KIND[fl], "fx") : ""; }
+}
+function evText(e) {
+  const f = esc(e.f), t = e.t.map(esc).join("、"), V = THEME.ev;
+  return ico(e.k === "fly" ? "water" : e.k) + (t || !ITEMS[e.k] || e.k === "rocket" || e.k === "mush" ? V[e.k](f, t) : V.miss(f, ITEMS[e.k].n));
+}
+const at = f => Math.min(STOPS.length - 1, Math.floor(f * (STOPS.length - 1) + 1e-6));
+function stage(E, root, soloBtn) {
+  root.innerHTML = `<div class="stage"><div class="bar"><div class="num clock"></div><div class="lead"></div>${soloBtn ? `<button id="sw2">回到打字畫面</button>` : `<button id="end">結束比賽</button>`}</div><div class="map"><div class="ways">${STOPS.map((s, i) => `<div style="left:${100 * i / (STOPS.length - 1)}%">${ico("stop" + i)}<b>${esc(s)}</b></div>`).join("")}<p></p></div></div><div class="track"></div><div class="kerb"></div><div class="tick"></div></div><div class="pop" hidden>${ico("officer")}<b>嗶！</b></div><div class="big num" hidden></div>`;
+  if (soloBtn) $("#sw2", root).onclick = soloBtn; else $("#end", root).onclick = () => E.finish();
+  const tr = $(".track", root), lanes = new Map(); let sig = "", seen = 0;
+  const fit = () => {
+    const n = lanes.size, cols = n > 14 && innerWidth > 800 ? 2 : 1, rows = Math.ceil(n / cols) || 1, h = Math.min(90, (tr.clientHeight - 8) / rows);
+    tr.style.cssText = `grid-template-rows:repeat(${rows},${h}px);grid-template-columns:repeat(${cols},minmax(0,1fr));align-content:center;--f:${Math.max(11, Math.min(30, h * .62))}px;--cw:${Math.max(26, Math.min(130, h * 1.7))}px`;
+  };
+  const f = () => {
+    const now = E.net.now(), R = E.ranked(), len = E.st.text.length, s = E.all().map(a => a.id + a.n).join();
+    if (s !== sig) { sig = s; lanes.clear(); tr.innerHTML = E.all().map(laneHTML).join(""); E.all().forEach((a, i) => lanes.set(a.id, tr.children[i])); fit(); }
+    R.forEach((a, i) => { const el = lanes.get(a.id); setLane(el, i + 1, a.p / len, E.flag(a.id, now)); el.classList.toggle("off", !a.on); });
+    $(".lead", root).innerHTML = R.slice(0, 3).map((a, i) => `<span><b>${i + 1}</b>${esc(a.n)}</span>`).join("");
+    $(".ways p", root).innerHTML = R.slice(0, 3).reverse().map((a, i, L) => `<span style="left:${100 * a.p / len}%"><svg class="car c${a.c}"><use href="#car"/></svg><b>${L.length - i}</b></span>`).join("");
+    const w = E.ev.find(e => e.k === "water" && now - e.at < 1800); $(".pop", root).hidden = !w;
+    $(".clock", root).textContent = mmss(E.st.endAt - Math.max(now, E.st.startAt));
+    const b = $(".big", root), c = Math.ceil((E.st.startAt - now) / 1000); b.hidden = c < 0 || now > E.st.startAt + 900; b.textContent = c > 0 ? Math.min(5, c) : "GO";
+    const e = E.ev[E.ev.length - 1]; if (e && e.i !== seen) { seen = e.i; $(".tick", root).innerHTML = evText(e); } else if (!e) $(".tick", root).textContent = E.st.title;
+  };
+  f(); addEventListener("resize", fit); cleanup.push(() => removeEventListener("resize", fit)); return setInterval(f, 250);
+}
+
+/* ---------- 成績 ---------- */
+function results(root, L, {E, me, soloBtn, again}) {
+  const top = L.find(a => a.t), P = [L[1], L[0], L[2]].map(a => a ? `<div>${`<svg class="c${a.c}"><use href="#car"/></svg>`}<br>${esc(a.n)}<p><span class="num">${a.rank}</span>${a.wpm} WPM，正確率 ${a.acc}%</p></div>` : "<div></div>").join("");
+  const mine = me && L.find(a => a.id === me);
+  root.innerHTML = `<div class="res"><div class="bar"><h2>${mine ? `你是第 ${mine.rank} 名，每分鐘 ${mine.wpm} 個字，正確率 ${mine.acc}%` : "比賽結果"}</h2>${E && !soloBtn ? `<button class="go" id="re">再來一場</button><button id="cp">複製成績</button>` : again ? `<button class="go" id="re">再練一次</button><button id="hm">回首頁</button>` : `<b>等老師開始下一場</b>`}</div><div class="kerb"></div><div class="pod">${P}<aside>${ico("teacher")}<b>${esc(top ? THEME.say.win(top.n) : "時間到，下次早點到電腦教室！")}</b></aside></div>
+  <div class="list"><div class="hd"><span>名次</span><span>名字</span><span>時間</span><span>WPM</span><span>正確</span></div>${L.map(a => `<div class="${a.id === me ? "me" : ""}"><b class="num">${a.rank}</b><span>${esc(a.n)}</span><span>${a.t ? mmss(a.t) : "跑到 " + a.pct + "%"}</span><span>${a.wpm}</span><span>${a.acc}%</span></div>`).join("")}</div></div>`;
+  if (E && !soloBtn) {
+    $("#re", root).onclick = () => E.lobby();
+    $("#cp", root).onclick = () => { const s = "名次\t名字\t完成時間\tWPM\t正確率\t完成度\n" + L.map(a => [a.rank, a.n, a.t ? mmss(a.t) : "", a.wpm, a.acc + "%", a.pct + "%"].join("\t")).join("\n");
+      navigator.clipboard.writeText(s).then(() => toast("已複製，可以直接貼到 Excel 或 Google 試算表"), () => toast("瀏覽器不允許複製，請直接選取表格")); };
+  } else if (again) { $("#re", root).onclick = again; $("#hm", root).onclick = home; }
+}
+
+/* ---------- 學生 ---------- */
+async function join(net, code, name) {
+  const base = "rooms/" + code; let gone = false;
+  if (!(await net.get(base + "/host"))) throw oops("找不到這個房號，請再看一次投影幕");
+  const color = +(mem("color") ?? Math.random() * 10) | 0; mem("color", color);
+  const mePath = `${base}/players/${net.me}`, rec = on => ({n:name, c:color, on});
+  const old = await net.get(`${base}/progress/${net.me}`);
+  await net.set(mePath, rec(true)); leave(); tab("role", `join:${code}`);
+  cleanup.push(net.live(async up => { if (up && !gone) { net.drop(mePath, rec(false)); net.set(mePath, rec(true)); } }));
+  const quit = why => { if (gone) return; gone = true; net.undrop(mePath); home(); if (why) toast(why); };
+  cleanup.push(() => { gone = true; net.undrop(mePath); });
+  playView(net, base, name, color, app, {old, quit, exit:() => { net.set(mePath, null); quit(); }});
+  let first = true; cleanup.push(net.sub(mePath, v => { if (v) first = false; else if (!first) quit("你已經離開房間，可以用新的名字再加入"); }));
+}
+
+const FING = {}; [["1qaz", "左手小指"], ["2wsx", "左手無名指"], ["3edc", "左手中指"], ["45rtfgvb", "左手食指"], ["67yuhjnm", "右手食指"], ["8ik,", "右手中指"], ["9ol.", "右手無名指"], ["0p;/-['=]", "右手小指"], [" ", "大拇指"]].forEach(([k, f]) => [...k].forEach(c => FING[c] = f));
+const SH = {"!":"1", "@":"2", "#":"3", "$":"4", "%":"5", "^":"6", "&":"7", "*":"8", "(":"9", ")":"0", "_":"-", "+":"=", ":":";", '"':"'", "<":",", ">":".", "?":"/"};
+const ROWS = ["1234567890-", "qwertyuiop", "asdfghjkl;'", "zxcvbnm,./"];
+
+// 音效預設關閉，免得整間電腦教室同時響
+const Snd = {on:false, toggle() { try { this.c ||= new AudioContext(); this.c.resume(); this.on = !this.on; } catch {} if (!this.on) this.engine(0, false); return this.on; },
+  beep(a, b) { if (!this.on) return; const c = this.c, o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = "square"; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + .18); g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g).connect(c.destination); o.start(); o.stop(t + .26); },
+  engine(v, run) { if (!this.c) return; if (!this.e) { const o = this.c.createOscillator(), f = this.c.createBiquadFilter(), g = this.c.createGain(); o.type = "sawtooth"; f.frequency.value = 500; g.gain.value = 0; o.connect(f).connect(g).connect(this.c.destination); o.start(); this.e = {o, g}; } const t = this.c.currentTime; this.e.o.frequency.setTargetAtTime(48 + v * 26, t, .08); this.e.g.gain.setTargetAtTime(this.on && run ? .035 : 0, t, .1); }};
+
+function playView(net, base, name, color, root, o) {
+  let st = null, R = null, board = {l:[], ev:[]}, ro = [], sent = "", sentAt = 0, useN = 0, fxSeen, loop, old = o.old, warn = "", warnTo = 0, shown = {}, scene, anim, pick = 0, hitBy = "", lastEv = 0, flashTo = 0;
+  const me = net.me, say = s => { warn = s; warnTo = net.now() + 1800; };
+  const push = force => { if (!R || (!force && net.now() - sentAt < 700)) return; const s = JSON.stringify(R.packet()); if (s === sent) return; sent = s; sentAt = net.now(); net.set(`${base}/progress/${me}`, R.packet()).catch?.(() => { sent = ""; }); };
+  const rank = () => { const i = ro.findIndex(a => a[0] === me), k = board.l.findIndex(x => x[0] === i); return k < 0 ? 1 : k + 1; };
+
+  function lobby() {
+    root.innerHTML = `<div class="wait"><h2>${esc(name)}，準備好了</h2><div class="mycar"><svg class="c${color}" width="100%" height="100%"><use href="#car"/></svg></div><button id="col">換車色</button><p id="many"></p><p>把輸入法切到英文，手指放在 F 和 J 上，等老師開始。</p><button class="txt" id="out">離開房間</button></div>`;
+    $("#col", root).onclick = () => { color = (color + 1) % 10; mem("color", color); net.set(`${base}/players/${me}`, {n:name, c:color, on:true}); net.drop(`${base}/players/${me}`, {n:name, c:color, on:false}); $(".mycar svg", root).setAttribute("class", "c" + color); };
+    $("#out", root).onclick = o.exit; many();
+  }
+  const many = () => { const p = $("#many", root); if (p) p.textContent = `房間裡有 ${ro.length} 位車手`; };
+
+  function race() {
+    R = new Racer(st, old); old = null; sent = ""; shown = {};
+    if (board.r !== st.round) board = {l:[], ev:[]};
+    root.innerHTML = `<div class="play"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>WPM</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd" aria-pressed="false">音效：關</button>${o.swap ? `<button id="sw">看投影畫面</button>` : ""}</div>
+    <div class="route"><div>${STOPS.map((s, i) => `<b style="left:${100 * i / (STOPS.length - 1)}%">${esc(s)}</b>`).join("")}<p></p></div></div>
+    <div class="view"><canvas aria-hidden="true"></canvas><div class="tower"></div><div class="combo num" hidden></div><div class="held" hidden></div><div class="next"></div><div class="flash" role="status" hidden></div><div class="guard" hidden>${ico("officer")}<b>嗶！</b></div></div>
+    <div class="desk"><div class="paper"><div class="words" aria-label="${esc(st.text)}"></div><svg class="blot" viewBox="0 0 600 160" preserveAspectRatio="none" hidden><g fill="${THEME.blot}">${[[70, 50, 62, 42], [190, 110, 80, 40], [300, 45, 74, 46], [420, 105, 82, 48], [530, 50, 66, 44], [250, 80, 50, 30], [360, 130, 56, 26], [130, 25, 40, 22]].map(([x, y, a, b]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}"/>`).join("")}</g></svg><div class="cover" hidden></div></div></div>
+    <div class="under"><p class="msg" role="status"></p>${st.kb ? `<div class="kb" aria-hidden="true">${ROWS.map((r, i) => `<div>${i === 3 ? `<i class="wd" data-k="L">Shift</i>` : ""}${[...r].map(c => `<i data-k="${esc(c)}" class="${"fj".includes(c) ? "hm" : ""}">${esc(c)}</i>`).join("")}${i === 3 ? `<i class="wd" data-k="R">Shift</i>` : ""}</div>`).join("")}<div><i class="sp" data-k=" ">空白</i></div></div>` : ""}</div>
+    <input id="ty" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="打字區"></div>`;
+    let h = "", i = 0; for (const w of st.text.split(/(?<= )/)) { h += "<w>"; for (const c of w) h += `<s class="${st.items && Core.boxAt(i + 1, R.len) ? "b" : ""}" data-i="${i++}">${esc(c)}</s>`; h += "</w>"; } $(".words", root).innerHTML = h;
+    if (o.swap) $("#sw", root).onclick = o.swap;
+    const ty = $("#ty", root), P = $(".play", root);
+    ty.onpaste = ty.ondrop = e => e.preventDefault();
+    ty.onkeydown = e => {
+      if (e.key === "Tab") return e.preventDefault();
+      if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) useItem(); return; }
+      if (e.repeat) return e.preventDefault();
+      shown.cl = e.getModifierState && e.getModifierState("CapsLock");
+      if (e.isComposing || e.keyCode === 229) say("偵測到中文輸入法，請切換成英文輸入");
+    };
+    ty.oninput = e => { if (e.isComposing || /Composition|Paste|Drop/.test(e.inputType || "")) return; const v = ty.value; ty.value = ""; [...v].slice(0, 2).forEach(type); };
+    ty.addEventListener("compositionend", () => { ty.value = ""; say("偵測到中文輸入法，請切換成英文輸入"); });
+    P.onpointerdown = e => { if (!e.target.closest("button")) { e.preventDefault(); ty.focus({preventScroll:true}); } };
+    ty.focus({preventScroll:true}); clearInterval(loop); loop = setInterval(frame, 100); scene = new Scene($("canvas", root), st, color); hitBy = ""; pick = 0; lastEv = 0; flashTo = 0; mini(); frame(); cancelAnimationFrame(anim); anim = requestAnimationFrame(paint);
+    $("#snd", root).onclick = e => { const on = Snd.toggle(); e.target.textContent = "音效：" + (on ? "開" : "關"); e.target.setAttribute("aria-pressed", on); ty.focus({preventScroll:true}); }; if (Snd.on) $("#snd", root).textContent = "音效：開";
+  }
+  function type(c) {
+    if (c > "~") return say("這是全形字，請切換成半形英文輸入");
+    const now = net.now(), r = R.key(c, now, rank(), board.l.length, now > (board.w || 0));
+    if (r === "err" || r === "skid") { const el = $(`[data-i="${R.pos}"]`, root); el.classList.add("x"); setTimeout(() => el.classList.remove("x"), 180);
+      if (r === "err") say(shown.cl && c.toLowerCase() === R.want() ? "Caps Lock 開著，請關掉" : R.pos >= R.capA && R.pos < R.capB && c.toUpperCase() === R.want() ? "班導點名，這個字要打大寫" : `要打的是 ${R.want() === " " ? "空白鍵" : R.want()}`); }
+    if (r === "item") { pick = now; scene.add("burst"); Snd.beep(660, 990); }
+    if (r === "fin") { push(true); Snd.beep(520, 1040); }
+    frame();
+  }
+  function useItem() {
+    const k = R.use(net.now()); if (!k) return;
+    if (k === "banana" || k === "ink" || k === "caps" || k === "water") { scene.add("throw", {i:k}); flash(ico(k) + `你用了${ITEMS[k].n}！`, 1500); Snd.beep(880, 440); }
+    else { flash(ico(k) + ITEMS[k].hit, 1200); Snd.beep(330, 1320); }
+    net.set(`${base}/use/${me}`, {k, r:st.round, n:++useN + Date.now() % 1e9, at:net.now()}); frame();
+  }
+  const flash = (h, ms) => { const f = $(".flash", root); if (!f) return; f.innerHTML = h; f.hidden = false; f.style.animation = "none"; f.offsetWidth; f.style.animation = ""; flashTo = net.now() + ms; };
+  function mini() {                                 // 收到新名次時更新：賽道上的對手、名次塔、全班位置
+    if (!R || !scene || !$(".tower", root)) return;
+    const L = board.l, n = L.length, k = rank() - 1, who = i => ro[L[i][0]] || ["", "", 0];
+    scene.rivals(L.map((x, i) => ({id:who(i)[0], name:who(i)[1], color:who(i)[2], pos:x[1], flag:x[2], rank:i + 1})).filter(x => x.id && x.id !== me));
+    $("#of", root).textContent = n ? `名，全班 ${n} 人` : "名";
+    $(".route p", root).innerHTML = L.map((x, i) => who(i)[0] === me ? "" : `<i class="c${who(i)[2]}" style="left:${100 * x[1] / R.len}%"></i>`).join("") + `<i class="mine c${color}" style="left:${100 * R.pos / R.len}%"><b>我</b></i>`;
+    if (!n) { $(".tower", root).innerHTML = ""; return; }
+    const near = [k - 2, k - 1, k, k + 1, k + 2].filter(i => i >= 0 && i < n), mid = Math.ceil((n - 1) / 2);
+    $(".tower", root).innerHTML = `<div class="stack2">${L.map((_, i) => `<i class="${i === k ? "me" : st.items && i >= mid ? "z" : ""}"></i>`).join("")}</div><div class="who"><p>${k ? `前面 ${k} 人` : "你是第一名！"}</p>${near.map(i => `<div class="${i === k ? "me" : ""}"><b class="num">${i + 1}</b><span>${esc(who(i)[1])}</span><em>${i === k ? "" : L[i][3] ? "到了" : (d => i < k && d <= 0 ? "快超過了" : i > k && d > 0 ? "追上來了" : d > 0 ? `前 ${d} 字` : d < 0 ? `後 ${-d} 字` : "並排")(L[i][1] - R.pos)}</em></div>`).join("")}<p>${n - 1 - k ? `後面 ${n - 1 - k} 人` : "後面沒有人了，衝啊！"}</p></div>`;
+    for (const e of board.ev || []) if (e.i > lastEv) { const first = !lastEv; lastEv = e.i; if (first && net.now() - e.at > 3000) continue;
+      if (e.o === me && ["banana", "ink", "caps", "water"].includes(e.k)) flash(ico(e.k) + (e.t.length ? `打中了 ${esc(e.t.join("、"))}！` : `${ITEMS[e.k].n}落空了，對手剛好無敵`), 2200);
+      else if (e.k === "fly" && k < 3 && !R.t) flash(ico("officer") + "小心！教官往前三名走過來了", 1400);
+    }
+  }
+  function paint(t) {
+    if (!scene || !R || st.phase !== "race" || !scene.cv.isConnected) return;
+    anim = requestAnimationFrame(paint); const now = net.now(); R.tick(now);
+    const n = board.l.length, el = st.items && n > 1 && (rank() - 1) / (n - 1) >= .5, wob = now < R.freeze && R.why !== "water";
+    scene.draw(t, {pos:R.pos, boost:!!R.auto || !!R.mash, spin:wob, hold:!!R.item, eligible:el, hot:R.streak >= 20, dust:now < R.inkTo});
+    const kmh = Math.min(320, Math.round(scene.v * 36)); Snd.engine(scene.v, now >= st.startAt && !R.t);
+    if (t - (shown.kt || 0) > 90) { shown.kt = t; $("#kmh", root).textContent = kmh; $("#gauge", root).style.width = Math.min(100, kmh / 2.4) + "%"; const P = $(".paper", root); P.dataset.v = R.auto || R.mash ? 3 : kmh > 170 ? 2 : kmh > 100 ? 1 : 0; }
+  }
+  const put = (k, v, f) => { if (shown[k] !== v) { shown[k] = v; f(v); } };
+  function frame() {
+    if (!R || st.phase !== "race" || !$(".play", root)) return;
+    const now = net.now(); R.tick(now); push();
+    const s = stats(R, (R.t || Math.max(0, Math.min(now, st.endAt) - st.startAt)));
+    put("rk", rank(), v => $(".rk", root).textContent = v); put("ck", mmss(st.endAt - Math.max(now, st.startAt)), v => $("#ck", root).textContent = v);
+    put("wpm", R.k > 4 ? s.wpm : 0, v => $("#wpm", root).textContent = v); put("acc", s.acc || 100, v => $("#acc", root).textContent = v + "%");
+    put("mine", R.pos, v => { const m = $(".mine", root); if (m) m.style.left = 100 * v / R.len + "%"; });
+    put("combo", R.streak >= 10 ? R.streak : 0, v => { const c = $(".combo", root); c.hidden = !v; c.innerHTML = `${v}<small>連續打對</small>`; c.classList.toggle("fire", v >= 20); });
+    if (flashTo && now > flashTo) { flashTo = 0; $(".flash", root).hidden = true; }
+    put("pos", R.pos + "/" + R.capA + "/" + R.capB, () => {
+      const W = $(".words", root);
+      W.querySelectorAll("s").forEach((el, i) => { const u = i >= R.capA && i < R.capB; el.classList.toggle("d", i < R.pos); el.classList.toggle("n", i === R.pos); el.classList.toggle("u", u && i >= R.pos); const c = i < R.pos ? el.textContent : R.want(i); if (el.textContent !== c) el.textContent = c; });
+      const cur = $(".n", W); if (cur) { const y = cur.offsetTop - 14, line = parseFloat(getComputedStyle(W).lineHeight); W.scrollTop = Math.max(0, Math.round(y / line - (W.clientHeight > line * 2.6 ? 1 : 0)) * line); }
+    });
+    const key = R.mash ? R.mash.key : R.t || R.auto ? "" : R.want();
+    if (st.kb) put("key", key, k => { root.querySelectorAll(".kb .on").forEach(x => x.classList.remove("on")); if (!k) return; const b = SH[k] || k.toLowerCase(), q = [b]; if (b !== k) q.push((FING[b] || "")[0] === "左" ? "R" : "L"); q.forEach(x => root.querySelectorAll(".kb i").forEach(e => e.dataset.k === x && e.classList.add("on"))); });
+    const slip = Math.ceil((R.freeze - now) / 1000), pre = Math.ceil((st.startAt - now) / 1000), hot = document.activeElement === $("#ty", root);
+    const cv = R.t ? `t` : pre > 0 ? "p" + Math.min(5, pre) : now > st.endAt ? "e" : slip > 0 ? R.why + slip : R.auto ? "a" : R.mash ? "m" + R.mash.key + Math.ceil((R.mash.to - now) / 1000) : hot ? "" : "f";
+    const by = hitBy ? `<small>${esc(hitBy)} 丟的</small>` : "";
+    put("cv", cv, v => { const c = $(".cover", root); c.hidden = !v; c.className = "cover" + (/^banana/.test(v) ? " spin" : ""); c.innerHTML = !v ? "" : v === "t" ? `${ico("teacher")}${THEME.say.fin}<small>等其他同學抵達</small>` : v[0] === "p" ? `<span class="num">${v.slice(1)}</span><small>打字讓車子前進${st.items ? "　撞到道具箱就能拿道具　按 Enter 使用" : ""}</small>` : v === "e" ? "時間到" : v.startsWith("skid") ? "連續打錯，打滑了！" : v.startsWith("banana") ? ico("banana") + ITEMS.banana.hit + by : v.startsWith("water") ? ico("officer") + ITEMS.water.hit + by : v === "a" ? ico("rocket") + ITEMS.rocket.hit : v[0] === "m" ? `<span class="num">${v[1].toUpperCase()}</span>連打 ${v[1].toUpperCase()} 鍵，${ITEMS.mush.hit}` : "點一下這裡繼續打字"; });
+    put("ink", now < R.inkTo, v => { $(".blot", root).toggleAttribute("hidden", !v); });
+    const n = board.l.length, back = n > 1 && (rank() - 1) / (n - 1) >= .5;
+    const spin = R.item && now - pick < 700, kinds = Object.keys(ITEMS);
+    put("held", R.item ? (spin ? "~" + kinds[Math.floor(now / 90) % 6] : R.item) : "", v => { const e = $(".held", root); e.hidden = !v; if (v) e.innerHTML = v[0] === "~" ? `${ico(v.slice(1))}<b>抽道具中</b>` : `${ico(v)}<div><b>拿到${ITEMS[v].n}</b><span>${ITEMS[v].d}</span></div><kbd>按 Enter 使用</kbd>`; });
+    let nb = 0; for (let i = R.pos + 1; i < R.len && !nb; i++) if (Core.boxAt(i, R.len)) nb = i - R.pos;
+    put("next", !st.items || R.t ? "" : R.item ? "先用掉手上的道具，才能再拿下一個" : !back ? "你在前半段，沒有道具箱，小心後面的人！" : nb ? `再打 ${nb} 個字，撞到道具箱` : "前面沒有道具箱了", v => { const e = $(".next", root); e.textContent = v; e.classList.toggle("near", back && !R.item && nb > 0 && nb <= 8); });
+    put("guard", now < R.freeze && R.why === "water", v => { $(".guard", root).hidden = !v; });
+    const saf = now < R.safe && now > R.freeze && now > R.inkTo;
+    const m = now < warnTo ? warn : R.t || now < R.freeze ? "" : now < R.inkTo ? ITEMS.ink.hit : R.capB > R.pos && R.capA < R.capB ? ITEMS.caps.hit : saf ? "無敵中，道具打不到你" : st.kb && key && now > st.startAt ? `下一個鍵：${key === " " ? "空白鍵" : key}　${FING[SH[key] || key.toLowerCase()] || ""}${key !== key.toLowerCase() || SH[key] ? "，加另一手的 Shift" : ""}` : "";
+    put("msg", (now < warnTo ? "!" : " ") + m, v => { const e = $(".msg", root); e.textContent = m; e.className = "msg" + (v[0] === "!" ? " bad" : ""); });
+  }
+  const parse = s => { try { return JSON.parse(s); } catch { return null; } };
+  let ph = "", res = null;
+  const show = () => {
+    if (!st) return;
+    const k = st.phase + st.round; if (k === ph && st.phase !== "done") return; ph = k;
+    if (st.phase === "race") { fxSeen = undefined; race(); return; }
+    clearInterval(loop); cancelAnimationFrame(anim); Snd.engine(0, false); if (st.phase === "lobby") { R = null; lobby(); }
+    else if (res) { results(root, res, {me, E:o.E, soloBtn:o.swap, again:o.again}); }
+  };
+  cleanup.push(() => { clearInterval(loop); cancelAnimationFrame(anim); Snd.engine(0, false); },
+    net.sub(base + "/state", v => { if (!v) { if (st) o.quit("老師已經關閉房間"); return; } st = v; if (v.phase !== "done") res = null; show(); }),
+    net.sub(base + "/roster", v => { ro = parse(v) || []; many(); mini(); }),
+    net.sub(base + "/board", v => { const b = parse(v); if (b && (!st || b.r === st.round)) { board = b; mini(); } }),
+    net.sub(base + "/results", v => { res = parse(v); if (res && st?.phase === "done") show(); }),
+    net.sub(`${base}/fx/${me}`, v => { const isNew = v && v.i !== fxSeen; if (v) fxSeen = v.i; if (v) hitBy = v.b || ""; if (isNew && R && v.r === st.round && net.now() - +v.i.split("-")[1] < 6000) { if (R.hit(v.k, net.now())) { Snd.beep(300, 90); if (v.k === "ink" || v.k === "caps") flash(ico(v.k) + ITEMS[v.k].hit, 2000); } push(true); frame(); } }));
+}
+
+/* ---------- 自己練習 ---------- */
+async function solo() {
+  leave(); tab("role", null);
+  app.innerHTML = `<div id="A"></div><div id="B" hidden></div>`;
+  const [h, p] = Net.solo(), E = new Engine(h, "0000"), base = "rooms/0000", A = $("#A"), B = $("#B");
+  await h.set(base + "/host", "host"); const st = {phase:"lobby", round:0, text:"", title:""}; await h.set(base + "/state", st); await E.open(st);
+  const name = mem("name") || "我", color = 0;
+  await p.set(`${base}/players/me`, {n:name, c:color, on:true}); E.setBots(41);
+  const go = () => { const L = TEXTS.filter(t => t.lv === 2), t = L[Math.random() * L.length | 0]; A.hidden = false; B.hidden = true; return E.start({text:t.x, title:t.t, limit:300, items:true, shield:2000, kb:true}); };
+  const swap = () => { A.hidden = !A.hidden; B.hidden = !B.hidden; dispatchEvent(new Event("resize")); if (!A.hidden) $("#ty")?.focus(); };
+  await go();
+  playView(p, base, name, color, A, {quit:home, swap, E, again:go});
+  hostView(E, B, swap); const oc = E.onchange; E.onchange = () => { oc(); if (E.st.phase === "done") { A.hidden = false; B.hidden = true; } };
+  cleanup.push(() => E.close(), ticker(() => E.tick(), 250));
+}
+
+/* ---------- 開場：重新整理後回到原本的房間 ---------- */
+(async () => {
+  const [role, code] = (tab("role") || "").split(":");
+  if (role) { app.innerHTML = `<div class="wait"><h2>正在回到房間</h2></div>`;
+    try { const net = await online(); if (role === "host") return await hostRoom(net, code); return await join(net, code, mem("name") || "車手"); } catch (e) { home(); return fail(e); } }
+  home();
+})();
+})();
