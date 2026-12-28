@@ -18,6 +18,7 @@ const CFG = {
   capsMin: 4,        // 大寫：挑下一個至少幾個字母的單字
   capsMs: 4000,      // 大寫大約影響多久（用來計算無敵時間）
   rocketMs: 5000, rocketMin: 18, rocketMax: 40,   // 校車：自動衝刺多久、最少和最多前進幾個字元（依自己的速度算）
+  dashN: 8, dashMs: 1500, dashWin: 1000,          // 起跑加速：倒數到 1 的這段時間按 Enter，衝幾個字元、花多久
   handover: 1500,    // 校車快到站前多久，先讓學生看到接下來要打的字
   restFrom: .35,     // 每個人每場都有一班校車：跑過全文多少之後的第一個道具箱
   mushMs: 3000, mushMax: 20,          // 衝刺菇：連打多久、最多前進幾個字元
@@ -60,7 +61,7 @@ class Racer {
     const o = old && old.r === st.round ? old : {};
     this.pos = o.p || 0; this.k = o.k || 0; this.e = o.e || 0; this.s = o.s || 0; this.t = o.t || 0;
     this.streak = 0; this.miss = 0; this.freeze = 0; this.why = ""; this.inkTo = 0; this.capA = this.capB = 0;
-    this.auto = null; this.mash = null; this.item = null; this.safe = 0; this.rested = false; this.run = 0;
+    this.auto = null; this.mash = null; this.item = null; this.safe = 0; this.rested = false; this.run = 0; this.tried = false;
   }
   packet() { return {r:this.st.round, p:this.pos, k:this.k, e:this.e, s:this.s, t:this.t}; }
   want(i = this.pos) { const c = this.text[i] || ""; return i >= this.capA && i < this.capB ? c.toUpperCase() : c; }
@@ -71,7 +72,7 @@ class Racer {
     if (this.t || now < this.st.startAt || now >= this.st.endAt) return "";
     this.tick(now);
     if (now < this.freeze) return "frozen";
-    if (this.auto) { if (now < this.auto.at + CFG.rocketMs - CFG.handover) return ""; this.arrive(); }
+    if (this.auto) { if (now < this.auto.at + this.auto.ms - CFG.handover) return ""; this.arrive(now); }
     if (this.mash) {
       if (ch.toLowerCase() !== this.mash.key) return "";
       if (this.mash.n < CFG.mushMax && this.pos < this.len - CFG.tail) { this.mash.n++; this.pos++; }
@@ -92,23 +93,29 @@ class Racer {
     }
     return "ok";
   }
+  // 起跑加速：每場只能試一次，太早按就沒有
+  launch(now) {
+    const d = this.st.startAt - now; if (this.tried || this.pos || d <= 0 || d > 3000) return "";
+    this.tried = true; if (d > CFG.dashWin) return "early";
+    this.auto = {a:0, b:Math.min(CFG.dashN, this.len - CFG.tail), at:this.st.startAt, ms:CFG.dashMs, dash:true}; return "dash";
+  }
   use(now, rng = Math.random) {
     const it = this.item;
     if (!it || this.t || this.auto || this.mash || now < this.freeze || now < this.st.startAt || now >= this.st.endAt) return null;
     if (it === "rocket" || it === "mush") {
       if (this.pos >= this.len - CFG.tail) return null;
-      if (it === "rocket") this.auto = {a:this.pos, b:Math.min(this.pos + this.run, this.len - CFG.tail), at:now};
+      if (it === "rocket") this.auto = {a:this.pos, b:Math.min(this.pos + this.run, this.len - CFG.tail), at:now, ms:CFG.rocketMs};
       else this.mash = {key: rng() < .5 ? "f" : "j", to: now + CFG.mushMs, n:0};
     }
     this.item = null;
     return it;
   }
-  arrive() { this.pos = this.auto.b; this.auto = null; this.s += CFG.rocketMs; }      // 休息的時間不算進打字速度
+  arrive(now) { this.s += Math.min(this.auto.ms, Math.max(0, Math.round(now - this.auto.at))); this.pos = this.auto.b; this.auto = null; }      // 休息的時間不算進打字速度
   tick(now) {
     if (this.auto) {
-      const {a, b, at} = this.auto, f = Math.min(1, (now - at) / CFG.rocketMs);
+      const {a, b, at, ms} = this.auto, f = Math.max(0, Math.min(1, (now - at) / ms));
       this.pos = a + Math.floor((b - a) * f);
-      if (f >= 1) this.arrive();
+      if (f >= 1) this.arrive(now);
     }
     if (this.mash && now >= this.mash.to) this.mash = null;
   }
@@ -164,7 +171,7 @@ class Engine {
     ];
   }
   close() { this.unsubs.forEach(f => f()); }
-  reset(k) { Object.assign(k, {p:0, k:0, e:0, s:0, t:0, f:0, item:null, useAt:0, box:0, rested:false, run:0}); }
+  reset(k) { Object.assign(k, {p:0, k:0, e:0, s:0, t:0, f:0, item:null, useAt:0, box:0, rested:false, run:0, go:0}); }
   setBots(n) {
     n = Math.max(0, Math.min(55, n | 0));
     this.bots = this.bots.slice(0, n).concat(makeBots(n).slice(this.bots.length)); this.bots.forEach(b => this.reset(b)); this.roster(); this.onchange();
@@ -228,6 +235,7 @@ class Engine {
     const len = this.st.text.length, R = this.ranked();
     for (const b of this.bots) {
       if (b.t || now < b.f) continue;
+      if (!b.go) { b.go = 1; if (Math.random() < .3) b.p += CFG.dashN; }      // 有三成的電腦同學會起跑加速
       const fx = this.fx[b.id], on = fx && fx.to > now ? fx.k : "", was = b.p, lim = Math.max(b.p, len - CFG.tail);
       if (on === "rocket") b.p = Math.min(lim, b.p + dt * b.run / CFG.rocketMs);
       else if (on === "mush") b.p = Math.min(lim, b.p + dt * .0058);

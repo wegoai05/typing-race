@@ -86,7 +86,7 @@ class Scene {
     for (let i = 0; i < 4; i++) { const h = dt / 4; this.vel += ((s.pos - this.pos) * 18 - this.vel * 8.5) * h; this.pos += this.vel * h; }
     this.v += (Math.max(0, this.vel) - this.v) * Math.min(1, dt * 3); this.kickv *= Math.exp(-dt * 9); this.hurt = Math.max(0, this.hurt - dt);
     this.idle = s.run && !s.spin && !s.hold2 ? this.idle + dt : 0;
-    const still = calm.matches, fever = s.streak >= 30 && !s.auto, boost = s.auto || s.mash ? 1 : 0, rush = Math.max(0, Math.min(1, (this.v - 1) / 4.5)), me = this.pos * M, mv = s.auto ? null : this.move(me);
+    const still = calm.matches, fever = s.streak >= 30 && !s.auto, boost = s.auto || s.mash || s.dash ? 1 : 0, rush = Math.max(0, Math.min(1, (this.v - 1) / 4.5)), me = this.pos * M, mv = s.auto ? null : this.move(me);
     const F = H * (1.1 - .24 * rush - .12 * boost + (still ? 0 : .014 * this.kickv)), cam = me - CAR, cx = this.X(cam), sx = (this.X(cam + 2) - cx) / 2, cy = this.Y(cam), sy = (this.Y(cam + 2) - cy) / 2;
     const shake = still ? 0 : rush * 1.8 + boost * 4 + this.hurt * 10, hop = mv && !mv.o.hi && !still ? mv.h : 0, ox = W / 2 + (Math.random() - .5) * shake, oy = H * .36 + (Math.random() - .5) * shake + hop * H * .02;
     const P = (z, x = 0, y = 0) => { const d = z - cam, k = F / d; return [ox + (this.X(z) - cx - sx * d + x) * k, oy + (EYE - (this.Y(z) - cy - sy * d * .8) - y) * k, k]; };
@@ -181,5 +181,5 @@ class Scene {
     } else { const [x, y, k] = P(p.z, p.x); put(art(p.a), x, y, p.w * k); }
   }
 }
-globalThis.Scene = Scene;
+Scene.runner = runner; globalThis.Scene = Scene;
 })();

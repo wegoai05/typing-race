@@ -37,9 +37,10 @@ const S = {
   board: () => { noise(0, .5, .2, "bandpass", 400, {to:2600, q:1.5, a:.2}); [72, 76, 79, 84].forEach((m, i) => tone("square", hz(m), i * .06, .16, .05)); },
   // 比賽流程
   tick: () => tone("square", hz(72), 0, .12, .07),
-  bell: () => [76, 72, 74, 67].forEach((m, i) => bell(m, i * .34, .2)),           // 上課鐘
+  bell: () => [76, 72, 74, 67].forEach((m, i) => bell(m, i * .4, .3, 1.8)),           // 上課鐘
   fin: () => { [67, 72, 76, 79].forEach((m, i) => { tone("square", hz(m), i * .1, .16, .06); bell(m, i * .1, .12, .5); }); [72, 76, 79, 84].forEach(m => { tone("square", hz(m), .45, .7, .035, {hold:1}); bell(m + 12, .45, .06, 1); }); },
   win: () => { [72, 72, 72, 76, 79, 76, 79, 84].forEach((m, i) => tone("square", hz(m), [0, .12, .24, .36, .54, .72, .84, .96][i], i === 7 ? .9 : .14, .07, {hold:1})); [60, 64, 67].forEach(m => tone("triangle", hz(m), .96, 1, .12)); for (let i = 0; i < 10; i++) noise(1 + i * .09, .08, .1, "highpass", 3500); },
+  dash: () => { noise(0, .7, .3, "bandpass", 400, {to:4200, q:1, a:.25}); [67, 72, 76, 79, 84].forEach((m, i) => tone("square", hz(m), i * .05, .12, .06)); },
   item: () => { [79, 84, 81, 86, 83, 88].forEach((m, i) => tone("square", hz(m), i * .07, .07, .045)); [84, 88, 91, 96].forEach((m, i) => bell(m, .46 + i * .05, .1, .5)); },
   // 使用道具：聽聲音就知道是什麼
   use_banana: () => { glass(0); glass(.13, .12); for (let i = 0; i < 7; i++) { tone("sine", 1500 + (i % 2) * 260, .28 + i * .075, .06, .09 - i * .008); noise(.28 + i * .075, .03, .06, "bandpass", 1800); } },     // 牛奶瓶敲一下，滾出去
