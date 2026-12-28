@@ -88,6 +88,8 @@ label{display:block;font-weight:700}
 .who{align-self:center;background:#17130cd0;border-radius:10px;padding:6px 10px;width:212px;line-height:1.35}.who p{font-size:14px;color:#ffe27a;font-weight:700}
 .who div{display:grid;grid-template-columns:1.7em 1fr auto;gap:6px;align-items:center;padding:1px 4px;border-radius:5px}.who .num{font-size:19px}.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.who em{font-style:normal;font-size:13px}.who .me{background:var(--red)}
 .combo{position:absolute;right:26px;top:12px;font-size:56px;line-height:.9;color:#fff;text-align:center;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}.combo small{display:block;font:700 15px "Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-text-stroke-width:4px;margin-top:4px}.combo.fire{color:var(--y)}
+/* 粉筆灰：狀態列以下整片變白，最後半秒散開 */
+.chalk{position:absolute;inset:54px 0 0;z-index:6;background:radial-gradient(circle at 20% 30%,#fff 0 20%,transparent 42%),radial-gradient(circle at 75% 60%,#fff 0 24%,transparent 48%),#f1eee6;display:grid;place-content:center;justify-items:center;gap:8px;font-size:30px;font-weight:900;animation:puff .18s;pointer-events:none}.chalk svg{width:110px;height:110px}.chalk.out{opacity:0;transition:opacity .5s}@keyframes puff{from{opacity:0;transform:scale(1.15)}}
 /* 道具欄：固定在打字區右上方，隨時看得到手上有什麼 */
 .held{position:absolute;right:16px;bottom:10px;width:310px;min-height:92px;display:flex;align-items:center;gap:12px;background:#17130cd0;color:#fff;border:4px solid #ffffff60;border-radius:16px;padding:8px 12px}
 .held>i{flex:none;width:68px;height:68px;display:grid;place-items:center;border:3px dashed #ffffff80;border-radius:12px;font:800 38px/1 var(--num);opacity:.8}.held svg{width:60px;height:60px}.held b{display:block;font-size:20px;line-height:1.25;font-weight:900}.held span{display:block;font-size:14px;line-height:1.35}
@@ -103,7 +105,6 @@ label{display:block;font-weight:700}
 .words s{text-decoration:none;border-radius:4px;padding-block:2px}
 .words s.d{color:#a09a8c}.words s.n{background:var(--y);box-shadow:0 4px 0 var(--ink)}.words s.x{background:var(--red);color:#fff}.words s.u{color:#7a2fd0;font-weight:700}
 .words s.b:not(.d):not(.n){background:#ffb84d}
-.blot{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
 .cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:4px;background:#17130ce6;color:#fff;font-size:26px;font-weight:900}
 .cover svg{width:76px;height:76px}.cover.spin svg{animation:spin .8s linear infinite}.cover .num{font-size:92px;line-height:1;color:var(--y)}
 .cover small{font-size:16px;font-weight:500}
@@ -118,7 +119,6 @@ kbd{background:var(--red);color:#fff;font:900 17px "Noto Sans TC","Microsoft Jhe
 .words s{text-decoration:none;border-radius:4px;padding-block:2px}
 .words s.d{color:#a09a8c}.words s.n{background:var(--y);box-shadow:0 4px 0 var(--ink)}.words s.x{background:var(--red);color:#fff}.words s.u{color:#7a2fd0;font-weight:700}
 .words s.b:not(.d):not(.n){background:#ffb84d}
-.blot{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
 .cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:4px;background:#17130ce6;color:#fff;font-size:26px;font-weight:900}
 .cover svg{width:76px;height:76px}.cover.spin svg{animation:spin .8s linear infinite}.cover .num{font-size:92px;line-height:1;color:var(--y)}
 .cover small{font-size:16px;font-weight:500}

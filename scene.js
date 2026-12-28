@@ -6,8 +6,8 @@ const ENV = {
   street: {sky:["#58b4f5", "#e8f7ff"], g:["#c4bda9", "#b7b09b"], p:["#8f8a86", "#a39e99"], side:["#c96f4a", "#b9603d"], h:.8, tree:1},
   campus: {sky:["#4fb0f2", "#e3f6ff"], g:["#7cc05a", "#6cb04b"], p:["#e2c391", "#d3b27d"], side:["#2f8a3b", "#3f9f4b"], h:.8, tree:1},
   field:  {sky:["#4aa9ec", "#ddf4ff"], g:["#6cb850", "#5da942"], p:["#cf5636", "#bf4a2c"], side:["#ffffff", "#2b6cff"], h:.6, tree:1},
-  climb:  {sky:["#4fa3df", "#dcf2f7"], g:["#5fa04a", "#4f9040"], p:["#d9d4c8", "#a8a294"], side:["#8a5a2f", "#a66f3d"], h:.8, tree:1},
-  hall:   {sky:["#d9cba8", "#fbf1d8"], g:["#e6d8b4", "#d3c299"], p:["#f4ead0", "#d8c79f"], wall:1}
+  hall:   {sky:["#d9cba8", "#fbf1d8"], g:["#e6d8b4", "#d3c299"], p:["#f4ead0", "#d8c79f"], wall:1},
+  stairs: {sky:["#d9cba8", "#fbf1d8"], g:["#d8cdb0", "#b9aa84"], p:["#f7f0dd", "#b5a47c"], wall:1}
 };
 const COL = ["#ff4d3d", "#3d9bff", "#ffd21f", "#2fbf70", "#ff8a1f", "#b56bf0", "#f4f4f4", "#ff7ab8", "#22c9c9", "#a5d32a"], HAIR = ["#1f1a1a", "#3a241a", "#2b211c", "#4a2f1d"];
 const SKIN = "#f2c39b", NAVY = "#24304f", L = 'stroke="#15130f" stroke-width="1.6" stroke-linejoin="round"';
@@ -51,7 +51,7 @@ const hash = n => { n = Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d); return (n ^ n >>>
 class Scene {
   constructor(cv, st, color) {
     this.cv = cv; this.g = cv.getContext("2d"); this.color = color; this.len = st.text.length; this.end = this.len * M;
-    this.pos = 0; this.vel = 0; this.v = 0; this.cars = new Map(); this.fx = []; this.last = 0; this.S = THEME.stops.length - 1; this.up = THEME.env.indexOf("climb") + .1; this.kickv = 0; this.hurt = 0; this.near = 0; this.air = 0; this.idle = 0;
+    this.pos = 0; this.vel = 0; this.v = 0; this.cars = new Map(); this.fx = []; this.last = 0; this.S = THEME.stops.length - 1; this.up = THEME.env.indexOf("stairs") + .15; this.kickv = 0; this.hurt = 0; this.near = 0; this.air = 0; this.idle = 0;
     let last = 0; const props = []; this.boxes = []; this.obs = [];
     for (let i = 0; i <= this.S; i++) {
       const z = this.end * i / this.S, Ln = this.end / this.S, e = THEME.env[i], n = "stop" + i, hall = ENV[e].wall;
@@ -142,7 +142,6 @@ class Scene {
     // 停太久，大手從上面伸下來要把人夾走（只有畫面，不扣分）
     const grab = Math.max(0, Math.min(1, (this.idle - 2.5) / 2)), G = art("grab");
     if (grab && G.ok) { const gw = H * .5, gh = gw * G.r, y = my - w * 1.5 - gh + (grab - 1) * H * .75 + Math.sin(now / 120) * 4; g.drawImage(G.c, mx - gw / 2, y, gw, gh); }
-    if (s.dust) { g.fillStyle = "#f4f1e8b8"; g.fillRect(0, 0, W, H); }
   }
   self(g, P, now, s, {me, mv, fever, boost, rush, still, H}) {
     const [mx, gy, k] = P(me), w = 1.5 * k, up = mv && !mv.o.hi ? mv.h * 1.25 * k : 0, low = mv && mv.o.hi && !fever ? mv.h : 0;

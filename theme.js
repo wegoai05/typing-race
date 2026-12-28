@@ -36,32 +36,31 @@ const places = [
 ];
 
 // 這條路線會經過的地點，依序是起點到終點：[站名, 立體場景, 走廊牆壁的兩種顏色]
-// 場景：street 街道、campus 校園、field 操場、climb 上坡、hall 室內走廊。想換地點就改這裡，站名要和上面一樣
+// 場景：street 街道、campus 校園、field 操場、hall 室內走廊、stairs 室內樓梯往上。想換地點就改這裡，站名要和上面一樣
 const route = [
-  ["校車", "street"], ["7-11", "street"], ["校門口", "campus"], ["操場", "field"], ["小木屋", "climb"],
-  ["學務處", "hall", ["#a5cfa2", "#99c496"]], ["音樂教室", "hall", ["#ecba74", "#e3ae66"]], ["電腦教室", "hall", ["#6f9dff", "#6390f5"]]
+  ["校車", "street"], ["7-11", "street"], ["校門口", "campus"], ["操場", "field"], ["小木屋", "campus"],
+  ["教務處", "stairs", ["#9fc3dd", "#93b8d3"]], ["電腦教室", "hall", ["#6f9dff", "#6390f5"]]
 ];
 const stops = route.map(r => places.find(p => p[0] === r[0]));
 
 globalThis.THEME = {
   teacherName: "資訊老師",
   items: {
-    banana: {n:"牛奶瓶", d:"滾到前段一位對手腳下，讓他暈頭轉向", hit:"踩到牛奶瓶，滑倒了！"},
-    ink:    {n:"粉筆灰", d:"撒向前面的同學，糊住他們的字", hit:"被撒了粉筆灰，憑手感打下去！"},
-    caps:   {n:"班導點名", d:"前面的同學有一個單字要全部打大寫", hit:"班導點名：「大聲一點！」紫色的單字要全部打大寫"},
+    banana: {n:"牛奶瓶", d:"牛奶灑滿地，後面五個人滑倒", hit:"踩到灑出來的牛奶，滑倒了！"},
+    ink:    {n:"粉筆灰", d:"前面五個人的畫面變成一片白", hit:"都是粉筆灰，憑手感打下去！"},
+    caps:   {n:"班導點名", d:"往前一個一個點三個人，單字要打大寫", hit:"班導點名：「大聲一點！」紫色的單字要全部打大寫"},
     water:  {n:"教官哨子", d:"教官吹哨，前五名立正不能動", hit:"教官吹哨！立正不要動"},
     rocket: {n:"校車", d:"自動衝刺 5 秒，手可以休息", hit:"搭上校車，手放鬆休息一下"},
     mush:   {n:"下午的麵包", d:"連打一個字母，邊吃邊衝", hit:"往前衝！"}
   },
   ev: {
     fly: f => `${f} 吹響哨子，教官來了！`, rocket: f => `${f} 搭上校車往前衝！`, mush: f => `${f} 吃了麵包，衝啊！`,
-    banana: (f, t) => `${t} 踩到 ${f} 的牛奶瓶`, ink: (f, t) => `${f} 的粉筆灰撒到 ${t}`, caps: (f, t) => `班導點名 ${t}，是 ${f} 害的`, water: (f, t) => `教官吹哨，${t} 立正站好`,
+    banana: (f, t) => `${f} 灑了牛奶，${t} 滑倒了`, ink: (f, t) => `${f} 的粉筆灰撒到 ${t}`, caps: (f, t) => `班導點名 ${t}，是 ${f} 害的`, water: (f, t) => `教官吹哨，${t} 立正站好`,
     miss: (f, n) => `${f} 的${n}落空了`
   },
-  blot: "#e9e5da",
   stops: stops.map(s => s[0]),
   env: route.map(r => r[1]), wall: route.map(r => r[2]),
-  say: {fin:"準時！歡迎來到電腦教室", win:n => `恭喜 ${n} 第一個抵達電腦教室！`}
+  say: {fin:"準時抵達！歡迎來到電腦教室", win:n => `${n} 最準時，第一個抵達電腦教室！`}
 };
 const sym = {
   banana: ["0 0 32 32", `<path d="M12 2h8v5l4 7v13q0 3-3 3H11q-3 0-3-3V14l4-7z" fill="#fff" stroke="#15130f" stroke-width="1.8"/><path d="M11.5 1.5h9V6h-9z" fill="#2b6cff"/><path d="M8.5 16h15v8h-15z" fill="#7cc6ff"/><circle cx="16" cy="20" r="2.5" fill="#fff"/>`],

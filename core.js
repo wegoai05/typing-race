@@ -1,19 +1,20 @@
 // 比賽規則：不碰畫面，也不碰網路。想調整手感，改 CFG 的數字就好（時間單位是毫秒）。
 (() => {
 const CFG = {
-  // 干擾程度：dur 效果時間倍數，shield 被打中後多久不會再中，max 一場最多中幾次，atk 抽到攻擊道具的比重，aim 一次最多影響幾人
+  // 干擾程度：dur 效果時間倍數，shield 被打中後多久不會再中，max 一場最多中幾次，atk 抽到攻擊道具的比重，aim 一次最多影響幾人（banana 往後，ink 和 caps 往前，water 是領先的幾名）
   lv: 2,             // 現在用哪一種：0 多、1 中、2 少
   levels: [
-    {dur:1, shield:2000, max:99, atk:1, aim:{ink:5, caps:3, water:5}},        // 多
-    {dur:.8, shield:12000, max:6, atk:.7, aim:{ink:3, caps:2, water:5}},      // 中
-    {dur:.6, shield:25000, max:3, atk:.35, aim:{ink:2, caps:1, water:5}}      // 少
+    {dur:1, shield:2000, max:99, atk:1, aim:{banana:5, ink:5, caps:3, water:5}},        // 多
+    {dur:.8, shield:12000, max:6, atk:.7, aim:{banana:5, ink:5, caps:3, water:5}},      // 中
+    {dur:.6, shield:25000, max:3, atk:.35, aim:{banana:5, ink:5, caps:3, water:5}}      // 少
   ],
-  boxEvery: 45,      // 每隔幾個字元一個道具箱
+  boxEvery: 35,      // 每隔幾個字元一個道具箱
   banana: 2000,      // 香蕉皮：暈眩時間
   water: 2500,       // 水球：暈眩時間
+  chain: 700,        // 班導點名：一個接一個，隔多久點下一個
   waterFly: 1200,    // 水球飛行時間
   waterCd: 12000,    // 全場兩顆水球之間至少隔多久
-  ink: 5000,         // 墨汁：遮住畫面多久
+  ink: 5000,         // 粉筆灰：遮住畫面多久
   capsMin: 4,        // 大寫：挑下一個至少幾個字母的單字
   capsMs: 4000,      // 大寫大約影響多久（用來計算無敵時間）
   rocketMs: 5000, rocketMin: 18, rocketMax: 40,   // 校車：自動衝刺多久、最少和最多前進幾個字元（依自己的速度算）
@@ -33,7 +34,7 @@ function roll(rank, n, waterOk, rng = Math.random, atk = 1) {
   if (n < 2) return null;
   const q = (rank - 1) / (n - 1);
   if (q < .5) return null;
-  const w = {mush:30, banana:22 * atk, ink:14 * atk, caps:16 * atk, water: waterOk ? (4 + (q - .5) * 24) * atk : 0, rocket: q > .7 ? (q - .7) * 80 : 0};
+  const w = {mush:30, banana:22 * atk * Math.min(1, (n - rank) / 5), ink:14 * atk, caps:16 * atk, water: waterOk ? (4 + (q - .5) * 24) * atk : 0, rocket: q > .7 ? (q - .7) * 80 : 0};
   let r = rng() * Object.values(w).reduce((a, b) => a + b, 0);
   for (const k in w) if ((r -= w[k]) < 0) return k;
   return "mush";
@@ -184,7 +185,7 @@ class Engine {
   async setState(patch) { this.st = {...this.st, ...patch}; await this.net.set(this.base + "/state", this.st); this.onchange(); }
   async start(o) {                       // o: text, title, limit(秒), items, lv(干擾程度), kb
     const now = this.net.now();
-    this.bots.forEach(b => this.reset(b)); this.fx = {}; this.guard = {}; this.hits = {}; this.ev = []; this.pending = []; this.waterAt = now + 5000 + 15000; this.results = null; this.bs = "";
+    this.bots.forEach(b => this.reset(b)); this.fx = {}; this.guard = {}; this.hits = {}; this.ev = []; this.pending = []; this.waterAt = now + 5000 + 10000; this.results = null; this.bs = "";
     await this.net.set(this.base + "/results", null);
     await this.net.set(this.base + "/progress", null);
     await this.net.set(this.base + "/fx", null);
@@ -210,14 +211,15 @@ class Engine {
       return this.say(kind, me.n, [], id);
     }
     if (kind === "water") { this.waterAt = now + CFG.waterCd; this.pending.push({at:now + CFG.waterFly, id}); return this.say("fly", me.n, [], id); }
-    const live = R.filter(x => !x.t && x.id !== id && x.on), open = x => this.canHit(x, now), aim = level(this.st).aim[kind];
-    const front = live.slice(0, Math.max(1, Math.ceil(R.length / 3))).filter(open);
-    let T;
-    if (kind === "ink" || kind === "caps") T = this.st.lv ? live.slice(0, Math.max(aim, Math.ceil(R.length / 2))).filter(open).slice(0, aim) : live.slice(0, aim).filter(open);
-    else { T = []; if (front.length) T.push(front[Math.random() * front.length | 0]); }
-    T.forEach(x => this.strike(kind, x, now, me.n)); this.say(kind, me.n, T.map(x => x.n), id);
+    // 從自己往外找最近的幾個人：牛奶往後灑，其他往前
+    const i = R.indexOf(me), side = kind === "banana" ? R.slice(i + 1) : R.slice(0, i).reverse();
+    const T = side.filter(x => !x.t && x.on && this.canHit(x, now)).slice(0, level(this.st).aim[kind]);
+    if (kind === "caps") T.forEach((x, n) => n ? this.pending.push({at:now + n * CFG.chain, hit:x.id, k:kind, by:me.n}) : this.strike(kind, x, now, me.n));
+    else T.forEach(x => this.strike(kind, x, now, me.n));
+    this.say(kind, me.n, T.map(x => x.n), id);
   }
   canHit(x, now) { return !(this.guard[x.id] > now) && (this.hits[x.id] || 0) < level(this.st).max; }
+  late(w, now) { const x = this.all().find(a => a.id === w.hit); if (x && !x.t && this.canHit(x, now)) this.strike(w.k, x, now, w.by); }
   splash(w, now) {
     const R = this.ranked(), T = R.filter(x => !x.t && x.on).slice(0, 10).filter(x => x.id !== w.id && this.canHit(x, now)).slice(0, level(this.st).aim.water);   // 前五名若還在無敵，就輪到後面幾位
     T.forEach(x => this.strike("water", x, now, (R.find(y => y.id === w.id) || {n:""}).n)); this.say("water", (R.find(x => x.id === w.id) || {n:"?"}).n, T.map(x => x.n), w.id);
@@ -247,7 +249,7 @@ class Engine {
     if (!this.st || this.st.phase !== "race" || now < this.st.startAt) return;
     if (now < this.st.endAt) {
       this.stepBots(now, dt);
-      const due = this.pending.filter(w => w.at <= now); this.pending = this.pending.filter(w => w.at > now); due.forEach(w => this.splash(w, now));
+      const due = this.pending.filter(w => w.at <= now); this.pending = this.pending.filter(w => w.at > now); due.forEach(w => w.hit ? this.late(w, now) : this.splash(w, now));
     }
     if (now - (this.pubAt || 0) > 900) this.publish(now);
     const A = this.all();
