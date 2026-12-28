@@ -173,6 +173,12 @@ async function join(net, code, name) {
 const FING = {}; [["1qaz", "左手小指"], ["2wsx", "左手無名指"], ["3edc", "左手中指"], ["45rtfgvb", "左手食指"], ["67yuhjnm", "右手食指"], ["8ik,", "右手中指"], ["9ol.", "右手無名指"], ["0p;/-['=]", "右手小指"], [" ", "大拇指"]].forEach(([k, f]) => [...k].forEach(c => FING[c] = f));
 const SH = {"!":"1", "@":"2", "#":"3", "$":"4", "%":"5", "^":"6", "&":"7", "*":"8", "(":"9", ")":"0", "_":"-", "+":"=", ":":";", '"':"'", "<":",", ">":".", "?":"/"};
 const ROWS = ["1234567890-", "qwertyuiop", "asdfghjkl;'", "zxcvbnm,./"];
+// 手機和平板：用遊戲自己的螢幕按鍵，不叫出系統鍵盤（系統鍵盤會自動改字，也會遮住畫面）
+const TOUCH = matchMedia("(pointer:coarse)").matches;
+const touchKeys = text => {
+  const extra = [...new Set(text.replace(/[A-Za-z0-9 ]/g, ""))].sort().slice(0, 12), k = (c, w = "") => `<i data-k="${esc(c)}" class="${w}">${esc(c)}</i>`, few = extra.length <= 4;
+  return `<div class="kb tk">${/\d/.test(text) ? `<div>${[..."1234567890"].map(c => k(c)).join("")}</div>` : ""}${few ? "" : `<div>${extra.map(c => k(c)).join("")}</div>`}<div>${[..."qwertyuiop"].map(c => k(c)).join("")}</div><div>${[..."asdfghjkl"].map(c => k(c)).join("")}</div><div><i class="wd" data-k="L">大寫</i>${[..."zxcvbnm"].map(c => k(c)).join("")}</div><div><i class="sp" data-k=" ">空白</i>${few ? extra.map(c => k(c)).join("") : ""}</div></div>`;
+};
 
 function playView(net, base, name, color, root, o) {
   let st = null, R = null, board = {l:[], ev:[]}, ro = [], sent = "", sentAt = 0, useN = 0, fxSeen, loop, old = o.old, warn = "", warnTo = 0, shown = {}, scene, anim, pick = 0, hitBy = "", lastEv = 0, flashTo = 0;
@@ -181,7 +187,7 @@ function playView(net, base, name, color, root, o) {
   const rank = () => { const i = ro.findIndex(a => a[0] === me), k = board.l.findIndex(x => x[0] === i); return k < 0 ? 1 : k + 1; };
 
   function lobby() {
-    root.innerHTML = `<div class="wait"><h2>${esc(name)}，準備好了</h2><div class="mycar"><svg class="c${color}" width="100%" height="100%"><use href="#car"/></svg></div><button id="col">換角色</button><p id="many"></p><p>把輸入法切到英文，手指放在 F 和 J 上，等老師開始。</p><button class="txt" id="out">離開房間</button></div>`;
+    root.innerHTML = `<div class="wait"><h2>${esc(name)}，準備好了</h2><div class="mycar"><svg class="c${color}" width="100%" height="100%"><use href="#car"/></svg></div><button id="col">換角色</button><p id="many"></p><p>${TOUCH ? "等老師開始。" : "把輸入法切到英文，手指放在 F 和 J 上，等老師開始。"}</p><button class="txt" id="out">離開房間</button></div>`;
     $("#col", root).onclick = () => { color = (color + 1) % 10; mem("color", color); net.set(`${base}/players/${me}`, {n:name, c:color, on:true}); net.drop(`${base}/players/${me}`, {n:name, c:color, on:false}); $(".mycar svg", root).setAttribute("class", "c" + color); };
     $("#out", root).onclick = o.exit; many();
   }
@@ -190,13 +196,13 @@ function playView(net, base, name, color, root, o) {
   function race() {
     R = new Racer(st, old); R.foe = {}; R.prey = {}; old = null; sent = ""; shown = {};
     if (board.r !== st.round) board = {l:[], ev:[]};
-    root.innerHTML = `<div class="play"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>WPM</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd"></button>${o.swap ? `<button id="sw">看投影畫面</button>` : ""}</div>
+    root.innerHTML = `<div class="play${TOUCH ? " touch" : ""}"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>WPM</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd"></button>${o.swap ? `<button id="sw">看投影畫面</button>` : ""}</div>
     <div class="route"><div>${STOPS.map((s, i) => `<b style="left:${100 * i / (STOPS.length - 1)}%">${ico("stop" + i)}<span>${esc(s)}</span></b>`).join("")}<p></p></div></div>
     <div class="view"><canvas aria-hidden="true"></canvas><div class="tower"></div><div class="combo num" hidden></div><div class="held"></div><div class="flash" role="status" hidden></div><div class="guard" hidden>${ico("officer")}<b>嗶！</b></div></div>
     <div class="desk"><div class="paper"><div class="words" aria-label="${esc(st.text)}"></div><div class="cover" hidden></div></div></div>
-    <div class="under"><p class="msg" role="status"></p>${st.kb ? `<div class="kb" aria-hidden="true">${ROWS.map((r, i) => `<div>${i === 3 ? `<i class="wd" data-k="L">Shift</i>` : ""}${[...r].map(c => `<i data-k="${esc(c)}" class="${"fj".includes(c) ? "hm" : ""}">${esc(c)}</i>`).join("")}${i === 3 ? `<i class="wd" data-k="R">Shift</i>` : ""}</div>`).join("")}<div><i class="sp" data-k=" ">空白</i></div></div>` : ""}</div>
+    <div class="under"><p class="msg" role="status"></p>${TOUCH ? touchKeys(st.text) : st.kb ? `<div class="kb" aria-hidden="true">${ROWS.map((r, i) => `<div>${i === 3 ? `<i class="wd" data-k="L">Shift</i>` : ""}${[...r].map(c => `<i data-k="${esc(c)}" class="${"fj".includes(c) ? "hm" : ""}">${esc(c)}</i>`).join("")}${i === 3 ? `<i class="wd" data-k="R">Shift</i>` : ""}</div>`).join("")}<div><i class="sp" data-k=" ">空白</i></div></div>` : ""}</div>
     <div class="count num" hidden></div><div class="after" hidden></div><div class="chalk" hidden>${ico("ink")}<div></div><b>${ITEMS.ink.hit}</b></div>
-    <input id="ty" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="打字區"></div>`;
+    <input id="ty" ${TOUCH ? `inputmode="none"` : ""} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="打字區"></div>`;
     let h = "", i = 0; for (const w of st.text.split(/(?<= )/)) { h += "<w>"; for (const c of w) h += `<s class="${st.items && Core.boxAt(i + 1, R.len) ? "b" : ""}" data-i="${i++}">${esc(c)}</s>`; h += "</w>"; } $(".words", root).innerHTML = h;
     if (o.swap) $("#sw", root).onclick = o.swap;
     const ty = $("#ty", root), P = $(".play", root);
@@ -210,6 +216,17 @@ function playView(net, base, name, color, root, o) {
     ty.oninput = e => { if (e.isComposing || /Composition|Paste|Drop/.test(e.inputType || "")) return; const v = ty.value; ty.value = ""; [...v].slice(0, 2).forEach(type); };
     ty.addEventListener("compositionend", () => { ty.value = ""; say("偵測到中文輸入法，請切換成英文輸入"); });
     P.onpointerdown = e => { if (!e.target.closest("button")) { e.preventDefault(); ty.focus({preventScroll:true}); } };
+    $(".held", root).onclick = () => { if (R.item) useItem(); };
+    if (TOUCH) {
+      let up = false; const sh = $(".tk .wd", root), shift = v => { up = v; sh.classList.toggle("lock", v); };
+      $(".tk", root).onpointerdown = e => {
+        const i = e.target.closest("i"); if (!i) return; e.preventDefault(); i.classList.add("hit"); setTimeout(() => i.classList.remove("hit"), 110);
+        if (R.mash) return type(R.mash.key);      // 狂按的時候，按哪個鍵都算
+        if (i === sh) return shift(!up);
+        const cap = R.capped(); type(up ? i.dataset.k.toUpperCase() : i.dataset.k); if (up && cap && !R.capped()) shift(false);
+      };
+      $(".view", root).addEventListener("pointerdown", () => { if (net.now() < st.startAt) launch(); }); $(".paper", root).addEventListener("pointerdown", () => { if (net.now() < st.startAt) launch(); });
+    }
     ty.focus({preventScroll:true}); clearInterval(loop); loop = setInterval(frame, 100); scene = new Scene($("canvas", root), st, color); hitBy = ""; pick = 0; lastEv = 0; flashTo = 0; mini(); frame(); cancelAnimationFrame(anim); anim = requestAnimationFrame(paint);
     sndKey($("#snd", root), o.again ? "sndSolo" : "sndMe", o.again ? "1" : "0", () => ty.focus({preventScroll:true}));
   }
@@ -290,12 +307,12 @@ function playView(net, base, name, color, root, o) {
       const cur = $(".n", W); if (cur) { const y = cur.offsetTop - 14, line = parseFloat(getComputedStyle(W).lineHeight); W.scrollTop = Math.max(0, Math.round(y / line - (W.clientHeight > line * 2.6 ? 1 : 0)) * line); }
     });
     const key = R.mash ? R.mash.key : R.t || R.auto && !near ? "" : R.capped(at) ? R.want(at) : R.want(at).toLowerCase();
-    if (st.kb) put("key", key, k => { root.querySelectorAll(".kb .on").forEach(x => x.classList.remove("on")); if (!k) return; const b = SH[k] || k.toLowerCase(), q = [b]; if (b !== k) q.push((FING[b] || "")[0] === "左" ? "R" : "L"); q.forEach(x => root.querySelectorAll(".kb i").forEach(e => e.dataset.k === x && e.classList.add("on"))); });
-    const slip = Math.ceil((R.freeze - now) / 1000), pre = Math.ceil((st.startAt - now) / 1000), hot = document.activeElement === $("#ty", root);
+    if (st.kb || TOUCH) put("key", key, k => { root.querySelectorAll(".kb .on").forEach(x => x.classList.remove("on")); if (!k) return; const b = TOUCH ? k.toLowerCase() : SH[k] || k.toLowerCase(), q = [b]; if (b !== k) q.push(TOUCH ? "L" : (FING[b] || "")[0] === "左" ? "R" : "L"); q.forEach(x => root.querySelectorAll(".kb i").forEach(e => e.dataset.k === x && e.classList.add("on"))); });
+    const slip = Math.ceil((R.freeze - now) / 1000), pre = Math.ceil((st.startAt - now) / 1000), hot = TOUCH || document.activeElement === $("#ty", root);
     const cv = R.t ? `t` : pre > 0 ? "p" : now > st.endAt ? "e" : slip > 0 ? R.why + slip : R.auto && !near ? "a" + Math.ceil(left / 1000) : R.mash ? "m" + R.mash.key + Math.ceil((R.mash.to - now) / 1000) : hot ? "" : "f";
     const blame = (k, name) => `${ico(k)}<div><b class="who2">${esc(hitBy || "同學")}</b> 用「${name}」打中你！</div>`;
     if (pre !== shown.pre) { if (pre > 0 && pre <= 3) Sound.play("tick"); else if (pre === 0 && shown.pre === 1) Sound.play("bell"); shown.pre = pre; const c = $(".count", root), t = pre > 3 ? "預備" : pre > 0 ? pre : pre > -1 ? R.auto?.dash ? "加速！" : "跑！" : ""; c.hidden = !t; c.textContent = t; c.className = "count num" + (pre === 1 || R.auto?.dash ? " now" : "") + (pre > 0 && pre < 4 ? "" : " txt"); c.style.animation = "none"; c.offsetWidth; c.style.animation = ""; }
-    put("cv", cv, v => { const c = $(".cover", root); c.hidden = !v; c.className = "cover" + (/^banana/.test(v) ? " spin" : ""); c.innerHTML = !v ? "" : v === "t" ? `${ico("teacher")}${THEME.say.fin}<small>等其他同學抵達</small>` : v[0] === "p" ? `<small>賽道 ${esc(st.title)}</small>看到 1 的時候按 Enter，起跑加速！<small>快上課了，打字就會往前跑${st.items ? "　拿到道具也是按 Enter 使用" : ""}</small>` : v.startsWith("bump") ? ico("mush") + `<div><b class="who2">${esc(hitBy || "同學")}</b> 無敵衝刺，把你撞倒了！</div>` : v === "e" ? "上課鐘響了，時間到！" : v.startsWith("skid") ? "連續打錯，打滑了！" : v.startsWith("banana") ? blame("banana", ITEMS.banana.n) + `<small>${ITEMS.banana.hit}</small>` : v.startsWith("water") ? blame("officer", ITEMS.water.n) + `<small>${ITEMS.water.hit}</small>` : v[0] === "a" ? `<span class="num">${v[1]}</span>${ITEMS.rocket.hit}` : v[0] === "m" ? `<span class="num">${v[1].toUpperCase()}</span>狂按 ${v[1].toUpperCase()} 鍵，無敵衝刺！<small>剩 ${v[2]} 秒，撞到誰誰就跌倒</small>` : "點一下這裡繼續打字"; });
+    put("cv", cv, v => { const c = $(".cover", root); c.hidden = !v; c.className = "cover" + (/^banana/.test(v) ? " spin" : ""); c.innerHTML = !v ? "" : v === "t" ? `${ico("teacher")}${THEME.say.fin}<small>等其他同學抵達</small>` : v[0] === "p" ? `<small>賽道 ${esc(st.title)}</small>看到 1 的時候${TOUCH ? "點這裡" : "按 Enter"}，起跑加速！<small>快上課了，打字就會往前跑${st.items ? "　拿到道具也是" + (TOUCH ? "點一下就能用" : "按 Enter 使用") : ""}</small>` : v.startsWith("bump") ? ico("mush") + `<div><b class="who2">${esc(hitBy || "同學")}</b> 無敵衝刺，把你撞倒了！</div>` : v === "e" ? "上課鐘響了，時間到！" : v.startsWith("skid") ? "連續打錯，打滑了！" : v.startsWith("banana") ? blame("banana", ITEMS.banana.n) + `<small>${ITEMS.banana.hit}</small>` : v.startsWith("water") ? blame("officer", ITEMS.water.n) + `<small>${ITEMS.water.hit}</small>` : v[0] === "a" ? `<span class="num">${v[1]}</span>${ITEMS.rocket.hit}` : v[0] === "m" ? `<span class="num">${v[1].toUpperCase()}</span>${TOUCH ? "狂點按鍵" : `狂按 ${v[1].toUpperCase()} 鍵`}，無敵衝刺！<small>剩 ${v[2]} 秒，撞到誰誰就跌倒</small>` : "點一下這裡繼續打字"; });
     put("ink", now >= R.inkTo ? 0 : now > R.inkTo - 500 ? 1 : 2, v => { const c = $(".chalk", root); c.hidden = !v; c.children[1].innerHTML = `<b class="who2">${esc(hitBy || "同學")}</b> 對你撒了「${ITEMS.ink.n}」！`; c.classList.toggle("out", v === 1); });
     const n = board.l.length, back = n > 1 && (rank() - 1) / (n - 1) >= .5;
     const spin = R.item && now - pick < 700, kinds = Object.keys(ITEMS);
@@ -303,11 +320,11 @@ function playView(net, base, name, color, root, o) {
     const none = nb ? `再打 ${nb} 個字，拿到道具` : "前面沒有道具箱了，衝向終點！";
     put("held", !st.items || R.t ? "" : R.item ? (spin ? "~" + kinds[Math.floor(now / 90) % 6] : R.item) : shown.bus || R.mash ? "=" + (R.auto ? "rocket" : "mush") : "-" + none, v => {
       const e = $(".held", root), k = v.slice(1); e.hidden = !v; e.className = "held" + ("-=~".includes(v[0]) ? "" : " has"); e.classList.toggle("near", v[0] === "-" && nb > 0 && nb <= 8);
-      e.innerHTML = v[0] === "-" ? `<i>?</i><div><b>還沒有道具</b><span>${k}</span></div>` : v[0] === "~" ? `<i>${ico(k)}</i><div><b>抽道具中</b></div>` : v[0] === "=" ? `<i>${ico(k)}</i><div><b>${ITEMS[k].n}使用中</b></div>` : v ? `<i>${ico(v)}</i><div><b>${ITEMS[v].n}</b><span>${ITEMS[v].d}</span><kbd>按 Enter 使用</kbd></div>` : "";
+      e.innerHTML = v[0] === "-" ? `<i>?</i><div><b>還沒有道具</b><span>${k}</span></div>` : v[0] === "~" ? `<i>${ico(k)}</i><div><b>抽道具中</b></div>` : v[0] === "=" ? `<i>${ico(k)}</i><div><b>${ITEMS[k].n}使用中</b></div>` : v ? `<i>${ico(v)}</i><div><b>${ITEMS[v].n}</b><span>${ITEMS[v].d}</span><kbd>${TOUCH ? "點這裡使用" : "按 Enter 使用"}</kbd></div>` : "";
     });
     put("guard", now < R.freeze && R.why === "water", v => { $(".guard", root).hidden = !v; });
     const saf = now < R.safe - st.shield + 2000 && now > R.freeze && now > R.inkTo;
-    const m = now < warnTo ? warn : R.t || now < R.freeze ? "" : near ? R.auto.dash ? "起跑加速，從黃色的字開始打" : "快到站了，從黃色的字接著打" : R.auto ? "" : now < R.inkTo ? ITEMS.ink.hit : R.capB > R.pos && R.capA < R.capB ? ITEMS.caps.hit : saf ? `接下來 ${Math.round(st.shield / 1000)} 秒，道具打不到你` : st.kb && key && now > st.startAt ? `下一個鍵：${key === " " ? "空白鍵" : key}　${FING[SH[key] || key.toLowerCase()] || ""}${key !== key.toLowerCase() || SH[key] ? "，加另一手的 Shift" : ""}` : "";
+    const m = now < warnTo ? warn : R.t || now < R.freeze ? "" : near ? R.auto.dash ? "起跑加速，從黃色的字開始打" : "快到站了，從黃色的字接著打" : R.auto ? "" : now < R.inkTo ? ITEMS.ink.hit : R.capB > R.pos && R.capA < R.capB ? ITEMS.caps.hit : saf ? `接下來 ${Math.round(st.shield / 1000)} 秒，道具打不到你` : st.kb && !TOUCH && key && now > st.startAt ? `下一個鍵：${key === " " ? "空白鍵" : key}　${FING[SH[key] || key.toLowerCase()] || ""}${key !== key.toLowerCase() || SH[key] ? "，加另一手的 Shift" : ""}` : "";
     put("msg", (now < warnTo ? "!" : " ") + m, v => { const e = $(".msg", root); e.textContent = m; e.className = "msg" + (v[0] === "!" ? " bad" : ""); });
   }
   const parse = s => { try { return JSON.parse(s); } catch { return null; } };
