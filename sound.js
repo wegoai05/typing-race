@@ -24,6 +24,7 @@ const bell = (m, t, v = .2, d = 1.4) => { tone("sine", hz(m), t, d, v); tone("si
 const glass = (t, v = .16) => { [2350, 3710, 5230].forEach((f, i) => tone("sine", f, t, .3 - i * .06, v / (i + 1))); noise(t, .02, v, "highpass", 5000); };
 const whistle = (t, d, v = .16) => { tone("sine", 2350, t, d, v, {am:32, hold:1, a:.02}); tone("sine", 2480, t, d, v * .6, {am:32, hold:1, a:.02}); noise(t, d, v * .35, "bandpass", 2400, {q:3, a:.02}); };
 const honk = (t, d, v = .1) => [392, 494].forEach(f => { tone("sawtooth", f, t, d, v * .6, {hold:1, a:.015}); tone("square", f / 2, t, d, v * .4, {hold:1, a:.015}); });
+const yip = (t, v = .2, k = 1) => { tone("sawtooth", 520 * k, t, .05, v * .5, {to:980 * k}); tone("triangle", 980 * k, t + .045, .09, v, {to:430 * k}); noise(t, .06, v * .5, "bandpass", 1600 * k, {q:1.5}); };
 const crunch = (t, v = .3) => { for (let i = 0; i < 4; i++) noise(t + i * .022 + Math.random() * .01, .035, v * (1 - i * .18), "bandpass", 1500 + Math.random() * 2200, {q:1.4}); };
 const pat = (t, v = .3) => { noise(t, .09, v, "lowpass", 900); tone("sine", 170, t, .08, v * .6, {to:80}); noise(t + .02, .3, v * .3, "bandpass", 3000, {to:1200, q:.7}); };
 const tap = (t, v = .3) => { tone("triangle", 900, t, .05, v, {to:500}); noise(t, .02, v, "bandpass", 2500); };
@@ -41,9 +42,11 @@ const S = {
   fin: () => { [67, 72, 76, 79].forEach((m, i) => { tone("square", hz(m), i * .1, .16, .06); bell(m, i * .1, .12, .5); }); [72, 76, 79, 84].forEach(m => { tone("square", hz(m), .45, .7, .035, {hold:1}); bell(m + 12, .45, .06, 1); }); },
   win: () => { [72, 72, 72, 76, 79, 76, 79, 84].forEach((m, i) => tone("square", hz(m), [0, .12, .24, .36, .54, .72, .84, .96][i], i === 7 ? .9 : .14, .07, {hold:1})); [60, 64, 67].forEach(m => tone("triangle", hz(m), .96, 1, .12)); for (let i = 0; i < 10; i++) noise(1 + i * .09, .08, .1, "highpass", 3500); },
   dash: () => { noise(0, .7, .3, "bandpass", 400, {to:4200, q:1, a:.25}); [67, 72, 76, 79, 84].forEach((m, i) => tone("square", hz(m), i * .05, .12, .06)); },
+  got: () => [84, 88, 91].forEach((m, i) => tone("square", hz(m), i * .06, .09, .05)),      // 用道具打中別人
   item: () => { [79, 84, 81, 86, 83, 88].forEach((m, i) => tone("square", hz(m), i * .07, .07, .045)); [84, 88, 91, 96].forEach((m, i) => bell(m, .46 + i * .05, .1, .5)); },
   // 使用道具：聽聲音就知道是什麼
   use_banana: () => { glass(0); glass(.13, .12); for (let i = 0; i < 7; i++) { tone("sine", 1500 + (i % 2) * 260, .28 + i * .075, .06, .09 - i * .008); noise(.28 + i * .075, .03, .06, "bandpass", 1800); } },     // 牛奶瓶敲一下，滾出去
+  use_dog: () => { yip(0); yip(.17, .2, 1.12); },                       // 汪汪
   use_ink: () => { pat(0); pat(.16, .34); pat(.32, .3); noise(.4, .6, .1, "bandpass", 2600, {to:900, q:.6, a:.1}); },                    // 拍板擦
   use_caps: () => { bell(76, 0, .24); bell(72, .42, .24, 1.8); },                                     // 校內廣播，叮咚
   use_water: () => { whistle(0, .13); whistle(.2, .3); },                              // 短哨，教官要來了
@@ -55,6 +58,7 @@ const S = {
   // 被打中
   hit_bump: () => { tone("sine", 500, 0, .2, .3, {to:110}); noise(0, .14, .25, "lowpass", 900); },
   hit_banana: () => { tone("sine", 1500, 0, .5, .16, {to:280}); glass(.08, .1); tone("sine", 140, .5, .22, .4, {to:50}); noise(.5, .12, .25, "lowpass", 700); },      // 咻，咚
+  hit_dog: () => { yip(0, .2); yip(.2, .2, 1.1); yip(.52, .16, .95); for (let i = 0; i < 6; i++) noise(.8 + i * .17, .09, .09, "bandpass", i % 2 ? 1300 : 1900, {q:1.2, a:.03}); },      // 汪汪汪，吐舌頭喘氣
   hit_ink: () => { pat(0, .4); noise(.06, .7, .16, "bandpass", 1800, {to:600, q:.6, a:.05}); [.45, .62].forEach(t => noise(t, .1, .2, "bandpass", 850, {q:2.5, a:.015})); },     // 噗，咳咳
   hit_caps: () => { bell(76, 0, .2, .8); bell(72, .3, .2, 1); [.62, .74, .86].forEach(t => tap(t)); },              // 叮咚，敲講桌
   hit_water: () => { whistle(0, .9, .2); [1, 1.18].forEach(t => { tone("sine", 120, t, .1, .4, {to:55}); noise(t, .06, .25, "lowpass", 800); }); }        // 長哨，立正

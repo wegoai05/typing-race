@@ -81,6 +81,7 @@ globalThis.THEME = {
   teacherName: "資訊老師",
   items: {
     banana: {n:"牛奶瓶", d:"牛奶灑滿地，後面五個人滑倒", hit:"踩到灑出來的牛奶，滑倒了！"},
+    dog:    {n:"寵物狗", d:"放出貴賓狗，擋住前後各五名的畫面", hit:"貴賓狗跑來擋路，等牠玩夠就會走"},
     ink:    {n:"粉筆灰", d:"前面五個人的畫面蒙上一層白霧", hit:"都是粉筆灰，瞇著眼睛打下去！"},
     caps:   {n:"班導點名", d:"往前一個一個點三個人，單字要打大寫", hit:"班導點名：「大聲一點！」紫色的單字要全部打大寫"},
     water:  {n:"教官哨子", d:"教官吹哨，前五名立正不能動", hit:"教官吹哨！立正不要動"},
@@ -89,14 +90,34 @@ globalThis.THEME = {
   },
   ev: {
     fly: f => `${f} 吹響哨子，教官來了！`, rocket: f => `${f} 搭上校車往前衝！`, mush: f => `${f} 吃了麵包，無敵衝刺！`, bump: (f, t) => `${f} 一路撞開 ${t}`,
-    banana: (f, t) => `${f} 灑了牛奶，${t} 滑倒了`, ink: (f, t) => `${f} 的粉筆灰撒到 ${t}`, caps: (f, t) => `班導點名 ${t}，是 ${f} 害的`, water: (f, t) => `教官吹哨，${t} 立正站好`,
+    banana: (f, t) => `${f} 灑了牛奶，${t} 滑倒了`, dog: (f, t) => `${f} 的貴賓狗跑去找 ${t} 玩`, ink: (f, t) => `${f} 的粉筆灰撒到 ${t}`, caps: (f, t) => `班導點名 ${t}，是 ${f} 害的`, water: (f, t) => `教官吹哨，${t} 立正站好`,
     miss: (f, n) => `${f} 的${n}落空了`
   },
   stops: stops.map(s => s[0]),
   env: route.map(r => r[1]), wall: route.map(r => r[2]),
   say: {fin:"準時抵達！歡迎來到電腦教室", win:n => `${n} 最準時，第一個抵達電腦教室！`}
 };
+// 貴賓狗：蓬鬆的毛用一圈小圓弧畫成。pup 是跑出來擋路的全身，dog 是道具圖示的頭
+const puff = (x, y, rx, ry, n, f, a = 0) => { const p = Array.from({length:n}, (_, i) => { const t = a + i * 6.2832 / n; return [x + rx * Math.cos(t), y + ry * Math.sin(t)]; }), r = Math.PI * (rx + ry) / n * .56; return `<path d="M${p[0].map(v => v.toFixed(1))}${p.map((_, i) => `A${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${p[(i + 1) % n].map(v => v.toFixed(1))}`).join("")}z" fill="${f}"/>`; };
+const FUR = "#c9824a", FD = "#a9652f", FL = "#e3a56c", curl = (x, y, s = 1) => `<path d="M${x - 4 * s} ${y}q${2 * s}-${5 * s} ${5 * s}-${2 * s}t-${2 * s} ${4 * s}" fill="none" stroke="${FD}" stroke-width="2"/>`;
+const dogHead = `<g stroke="#17131a" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+${puff(33, 66, 13, 23, 10, FD)}${puff(107, 66, 13, 23, 10, FD)}
+${puff(70, 60, 32, 29, 14, FUR)}${puff(70, 29, 23, 17, 11, FL, .3)}
+<path d="M52 44q8 9 18 5 10 4 18-5" fill="none" stroke="none"/>
+<g stroke="${FD}" stroke-width="2">${puff(70, 77.5, 14.5, 10.5, 11, "#f0c394")}</g>
+<g stroke="none"><ellipse cx="55" cy="60" rx="5.6" ry="6.8" fill="#241a1b"/><ellipse cx="85" cy="60" rx="5.6" ry="6.8" fill="#241a1b"/><circle cx="57" cy="57.400" r="2.300" fill="#fff"/><circle cx="87" cy="57.400" r="2.300" fill="#fff"/><circle cx="53.500" cy="63" r="1.200" fill="#fff"/><circle cx="83.500" cy="63" r="1.200" fill="#fff"/><g fill="#ee8674" opacity=".55"><ellipse cx="47" cy="71" rx="4.500" ry="2.800"/><ellipse cx="93" cy="71" rx="4.500" ry="2.800"/></g></g>
+<path d="M66 81h8.500v7q0 5-4.200 5t-4.300-5z" fill="#f27a86" stroke-width="2.600"/><path d="M62 78q4 5 8 1 4 4 8-1" fill="none" stroke-width="2.600"/>
+<path d="M63.500 69q6.500-4 13 0-1 6-6.500 6.500-5.500-.5-6.500-6.500z" fill="#241a1b" stroke="none"/><path d="M67 69.800q2-1 4-.3" stroke="#fff" stroke-width="1.600" opacity=".8"/>
+${curl(62, 25)}${curl(80, 30)}${curl(72, 18, .8)}${curl(32, 62)}${curl(35, 78, .8)}${curl(108, 60)}${curl(106, 77, .8)}
+<g fill="#2563eb" stroke-width="2.600"><path d="M92 26l-10-7q-3 7 0 14zM92 26l10-7q3 7 0 14z"/><circle cx="92" cy="26" r="3.400" fill="#ffcb05"/></g></g>`;
+const PUP = `<g stroke="#17131a" stroke-width="3.200" stroke-linejoin="round" stroke-linecap="round"><g class="wag">${`<path d="M103 134q14-6 17-20" fill="none" stroke-width="10"/><path d="M103 134q14-6 17-20" fill="none" stroke="${FUR}" stroke-width="4.500"/>`}${puff(121, 107, 11, 11, 9, FL)}</g>
+${puff(46, 143, 14, 12, 9, FD)}${puff(94, 143, 14, 12, 9, FD)}${puff(70, 121, 27, 26, 13, FUR)}${puff(70, 111, 15, 14, 10, "#f0c394")}
+<path d="M57 122v22M83 122v22" stroke-width="16"/><path d="M57 122v22M83 122v22" stroke="${FUR}" stroke-width="10"/>${puff(57, 146, 10, 8, 8, FL)}${puff(83, 146, 10, 8, 8, FL)}
+<path d="M50 98q20 12 40 0" fill="none" stroke-width="9"/><path d="M50 98q20 12 40 0" fill="none" stroke="#e3342b" stroke-width="4.500"/><circle cx="70" cy="107" r="5" fill="#ffcb05" stroke-width="2.600"/>${curl(48, 126)}${curl(96, 124)}</g>${dogHead}`;
 const sym = {
+  dog: ["12 4 116 96", dogHead], pup: ["0 0 140 160", PUP],
+  // 道具箱：藍色手提工具箱，上面一個黃色問號。文章裡的標記也用這張圖
+  box: ["0 0 32 32", `<path d="M11.500 7V5.500q0-3.500 4.500-3.500t4.500 3.500V7" fill="none" stroke="#14264a" stroke-width="2.600"/><rect x="3.500" y="11" width="25" height="19" rx="3.500" fill="#2563eb" stroke="#14264a" stroke-width="2"/><rect x="1.500" y="6.500" width="29" height="8" rx="3" fill="#5a92ff" stroke="#14264a" stroke-width="2"/><path d="M5 9.300h22" stroke="#a9c7ff" stroke-width="1.600" stroke-linecap="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M11.600 15.200q.3-4.700 4.600-4.700t4.400 4q0 2.400-2.500 3.700-1.900 1-1.900 3" stroke="#14264a" stroke-width="7"/><path d="M11.600 15.200q.3-4.700 4.600-4.700t4.400 4q0 2.400-2.500 3.700-1.900 1-1.900 3" stroke="#ffd21f" stroke-width="3.600"/></g><circle cx="16.200" cy="26" r="3.500" fill="#14264a"/><circle cx="16.200" cy="26" r="2.100" fill="#ffd21f"/>`],
   banana: ["0 0 32 32", `<path d="M12 2h8v5l4 7v13q0 3-3 3H11q-3 0-3-3V14l4-7z" fill="#fff" stroke="#15130f" stroke-width="1.8"/><path d="M11.5 1.5h9V6h-9z" fill="#2b6cff"/><path d="M8.5 16h15v8h-15z" fill="#7cc6ff"/><circle cx="16" cy="20" r="2.5" fill="#fff"/>`],
   ink: ["0 0 32 32", `<g fill="#fff"><circle cx="8" cy="10" r="5"/><circle cx="16" cy="7" r="6"/><circle cx="25" cy="11" r="5"/><circle cx="12" cy="14" r="5"/><circle cx="21" cy="14" r="5"/></g><path d="M4 19h24v5H4z" fill="#a86a35" stroke="#15130f" stroke-width="1.5"/><path d="M4 24h24v5H4z" fill="#3a3a44" stroke="#15130f" stroke-width="1.5"/>`],
   caps: ["0 0 32 32", `<rect x="4" y="2" width="24" height="28" rx="3" fill="#7a2fd0" stroke="#fff" stroke-width="1.5"/><path d="M16 6l7 18h-4l-1.4-4h-3.2L13 24H9zM16 12.5L15 17h2z" fill="#fff"/>`],
