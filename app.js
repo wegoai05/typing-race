@@ -574,7 +574,7 @@ async function solo() {
   await h.set(base + "/host", "host"); const st = {phase:"lobby", round:0, text:"", title:""}; await h.set(base + "/state", st); await E.open(st);
   const name = mem("name") || "我", color = myLook();
   await p.set(`${base}/players/me`, {n:name, c:color, on:true});
-  const go = () => { const zh = isZh(), Z = texts(zh).filter(t => t.lv === 3), t = unit() || Z[Math.random() * Z.length | 0], z = zh && Zh.pick(t, zlen()); A.hidden = false; B.hidden = true; E.setBots(41, STARS); return E.start({text:zh ? z.text : t.x, zh, gap:z?.gap, zy:z?.zy, title:`${t.no} ${t.n}`, limit:zh ? {1:120, 2:180, 4:300}[zlen()] : 180, items:true, demo:true, lv:CFG.lv, kb:true}); };
+  const go = () => { const zh = isZh(), Z = texts(zh).filter(t => t.lv === 3), t = unit() || Z[Math.random() * Z.length | 0], z = zh && Zh.pick(t, zlen()); A.hidden = false; B.hidden = true; E.setBots(41, STARS, zh ? null : CLASS_WPM); return E.start({text:zh ? z.text : t.x, zh, gap:z?.gap, zy:z?.zy, title:`${t.no} ${t.n}`, limit:zh ? {1:120, 2:180, 4:300}[zlen()] : 180, items:true, demo:true, lv:CFG.lv, kb:true}); };
   const swap = () => { A.hidden = !A.hidden; B.hidden = !B.hidden; dispatchEvent(new Event("resize")); if (!A.hidden) $("#ty")?.focus(); };
   await go();
   playView(p, base, name, color, A, {quit:home, swap, E, again:go});
