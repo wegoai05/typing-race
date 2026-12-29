@@ -334,3 +334,10 @@ kbd{font:700 15px var(--mono);background:#fff;color:var(--ink);border:2px solid 
 @media(max-height:680px) and (min-width:1000px){.guide .items p{font-size:13px}.demo{font-size:18px;padding-block:20px 3px}.demo:not(:has(.b)){padding-block:3px}.steps article{gap:3px}.guide dl{gap:2px 10px;font-size:15px}.guide kbd{border-bottom-width:3px}}
 @media(max-width:480px){.touch .bar button{font-size:12px;padding:0 8px;min-height:34px}}
 @media(min-width:1000px){.guide .items article:nth-child(2){grid-column:span 2}}
+.play.mash .bar button{pointer-events:none;opacity:.5}.play.zh.can,.play.zh.mash{cursor:pointer}.cover svg[aria-hidden]{flex:none}
+/* 倒數的字：外框先畫、字後畫，框線才不會切進筆畫裡；中文字用一般字型，縮小一點 */
+.big{font-size:min(36vw,52vh);-webkit-text-stroke:.05em #14264a;paint-order:stroke fill;filter:drop-shadow(0 .03em .06em #0d1c3a99)}
+.big.txt,.count.txt{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-weight:900;letter-spacing:.08em;text-indent:.08em}
+.big.txt{font-size:min(17vw,30vh);color:#fff;-webkit-text-stroke-width:.06em}.big.txt.go{color:var(--y)}
+.count.txt{-webkit-text-stroke-width:8px}.touch .count.txt{-webkit-text-stroke-width:6px}
+.play .bar #end2.sure{background:#d5281f;border-color:#fff;color:#fff}

@@ -42,7 +42,7 @@ function units(start) {
 }
 
 /* ---------- 玩法介紹：操作方式和每個道具。首頁、等待畫面、老師開房間都能打開 ---------- */
-const HOW = {rocket:["幫自己", () => "自動往前衝 5 秒，手可以休息。快到站時，從黃色的字接著打。"], mush:["幫自己", zh => `4 秒內狂按畫面上指定的鍵，衝過去還會撞倒同學。手機狂點${zh ? "畫面" : "按鍵"}就可以。`, "對付身邊的人"],
+const HOW = {rocket:["幫自己", () => "自動往前衝 5 秒，手可以休息。快到站時，從黃色的字接著打。"], mush:["幫自己", zh => zh ? "4 秒內用滑鼠狂點畫面，衝過去還會撞倒同學。手機用手指狂點。" : "4 秒內狂按畫面上指定的鍵，衝過去還會撞倒同學。手機狂點按鍵就可以。", "對付身邊的人"],
   banana:["對付後面", () => "牛奶灑滿地，後面五個人滑倒，停下來一下。"], dog:["對付前後", () => "貴賓狗跑去前後各五名那裡，坐在正在打的字上，3 秒後離開。"], ink:["對付前面", () => "前面五個人的畫面蒙上白霧，字還是看得到。"], water:["對付前五名", () => "教官吹哨，前五名立正，暫時不能動。"], caps:["對付前面", () => "前面十個人要打大寫單字。第一名就點後面十個。"]};
 function guide(zh) {
   const b = document.createElement("div"), back = document.activeElement; b.className = "dress guide"; b.setAttribute("role", "dialog"); b.setAttribute("aria-label", "玩法介紹");
@@ -50,9 +50,9 @@ function guide(zh) {
   const word = (s, n, box) => `<div class="demo">${[...s].map((c, i) => `<s class="${i < n ? "d" : i === n ? "n" : i === box ? "b" : ""}">${c}</s>`).join("")}</div>`;
   const draw = () => {
     b.innerHTML = `<div><header><h2>玩法介紹</h2>${langs(zh)}<button class="go" type="button">知道了</button></header>
-    <section class="steps">${step("起跑加速", `<div class="cd num"><i>3</i><i>2</i><i>1</i><i>跑！</i></div>`, "看到「跑！」的那一秒馬上按，開場就能衝出去。每場只能試一次，太早按就沒有了。", "按 <kbd>Enter</kbd>", zh ? "點一下畫面" : "點一下上面的跑道")}
+    <section class="steps">${step("起跑加速", `<div class="cd num"><i>3</i><i>2</i><i>1</i><i>跑！</i></div>`, "看到「跑！」的那一秒馬上按，開場就能衝出去。每場只能試一次，太早按就沒有了。", zh ? "用滑鼠點一下畫面" : "按 <kbd>Enter</kbd>", zh ? "點一下畫面" : "點一下上面的跑道")}
     ${zh ? step("打字往前跑", word("我在操場跑步", 2), "照著黃色的字打。字選對就往前跑，不用等送出。選錯了就重選，或刪掉重打。", "切到注音，按 <kbd>↓</kbd> 選字", "點畫面叫出鍵盤，切到中文") : step("打字往前跑", word("run to school", 4), "照著黃色的字打，打對就往前跑。大寫字母打小寫也算對。", "切到英文輸入法", "用畫面上的按鍵")}
-    ${step("拿道具、用道具", zh ? word("我在操場跑步", 2, 4) : word("run to school", 4, 9), `打到頭上有<svg class="bx" aria-label="問號道具箱"><use href="#box"/></svg>的字，就會拿到一個道具。最多存兩個，先拿到的先用，用掉後下一個會補上來。${zh ? "電腦選字時，第一次 Enter 是送出文字，再按一次才會用道具。" : ""}`, "按 <kbd>Enter</kbd> 使用", "點畫面上的道具")}</section>
+    ${step("拿道具、用道具", zh ? word("我在操場跑步", 2, 4) : word("run to school", 4, 9), `打到頭上有<svg class="bx" aria-label="問號道具箱"><use href="#box"/></svg>的字，就會拿到一個道具。最多存兩個，先拿到的先用，用掉後下一個會補上來。${zh ? "習慣用鍵盤的話，按 Enter 也可以。" : ""}`, zh ? "用滑鼠點一下畫面" : "按 <kbd>Enter</kbd> 使用", zh ? "點一下畫面" : "點畫面上的道具")}</section>
     <h3>${zh ? "中打" : "英打"}的道具</h3><section class="items">${["rocket", "mush", "dog", "banana", "ink", "water", "caps"].filter(k => Core.kinds(zh).includes(k)).map(k => `<article>${ico(k)}<div><h4>${ITEMS[k].n}<small class="${HOW[k][0] === "幫自己" ? "me" : ""}">${HOW[k][0]}</small>${HOW[k][2] ? `<small>${HOW[k][2]}</small>` : ""}</h4><p>${HOW[k][1](zh)}</p></div></article>`).join("")}</section>
     <ul><li>名次越後面，越容易拿到厲害的道具。</li><li>被打到後有 ${CFG.levels[CFG.lv].shield / 1000} 秒保護（寵物狗和點名 ${CFG.dogGap / 1000} 秒）。</li><li>用道具和被道具影響的時間，不算進打字速度。</li></ul></div>`;
     b.querySelectorAll("[data-l]").forEach(x => x.onclick = () => { zh = !!x.dataset.l; draw(); });
@@ -122,7 +122,7 @@ async function hostRoom(net, code) {
       H.stop?.(); H.on = true; tab("play", name); mem("hname", name); const rec = on => ({n:name, c:myLook(), on}), n = cleanup.length;
       net.set(mine, rec(true)).catch(fail);
       cleanup.push(net.live(up => { if (up && H.on) { net.drop(mine, rec(false)); net.set(mine, rec(true)); } }));
-      playView(net, "rooms/" + code, name, myLook(), A, {old, quit() {}, exit() {}, swap:H.swap, host:true});
+      playView(net, "rooms/" + code, name, myLook(), A, {old, quit() {}, exit() {}, swap:H.swap, host:true, end:() => E.finish()});
       const own = cleanup.splice(n); H.stop = () => { H.stop = null; own.forEach(f => f()); net.undrop(mine); A.innerHTML = ""; };
     },
     leave() { H.stop?.(); H.on = false; tab("play", null); E.kick(net.me); }};
@@ -223,7 +223,7 @@ function stage(E, root, soloBtn, H) {
     $(".lead", root).innerHTML = R.slice(0, 3).map((a, i) => `<span><b>${i + 1}</b>${esc(a.n)}</span>`).join("");
     const w = E.ev.find(e => e.k === "water" && now - e.at < 1800); $(".pop", root).hidden = !w;
     $(".clock", root).textContent = mmss(E.st.endAt - Math.max(now, E.st.startAt));
-    const b = $(".big", root), c = Math.ceil((E.st.startAt - now) / 1000); b.hidden = c < 0 || now > E.st.startAt + 900; b.textContent = c > 3 ? "預備" : c > 0 ? c : "跑！";
+    const b = $(".big", root), c = Math.ceil((E.st.startAt - now) / 1000); b.hidden = c < 0 || now > E.st.startAt + 900; b.textContent = c > 3 ? "預備" : c > 0 ? c : "跑！"; b.classList.toggle("txt", c > 3 || c <= 0); b.classList.toggle("go", c <= 0);
     if (!quiet) {
       if (c !== cd) { if (c > 0 && c <= 3) Sound.play("tick"); else if (c === 0 && cd === 1) Sound.play("bell"); cd = c; }
       const in3 = R.filter(a => a.t).length; if (in3 > home3 && home3 < 3) Sound.play("fin"); home3 = in3;
@@ -305,7 +305,7 @@ const touchKeys = text => {
 function playView(net, base, name, color, root, o) {
   let st = null, R = null, board = {l:[], ev:[]}, ro = [], sent = "", sentAt = 0, useN = 0, fxSeen, loop, old = o.old, warn = "", warnTo = 0, shown = {}, scene, anim, pick = 0, hitBy = "", lastEv = 0, flashTo = 0, prey = {k:"", n:0, to:0};
   let comp = null, pend = null, ended = {to:0, next:0}, zy = [], sp = 0, spAt = 0;      // 中打：正在選字的內容、滑倒時先收著的字、上一次送出、每個字的注音、畫面上的位置
-  const IT = k => ITEMS[k], unit5 = () => st.zh ? Zh.U : 1, sys = () => TOUCH && st.zh;      // sys：手機打中文要用系統鍵盤
+  const IT = k => st?.zh && k === "mush" ? {...ITEMS.mush, d:"狂點畫面，無敵衝刺撞開同學"} : ITEMS[k], unit5 = () => st.zh ? Zh.U : 1, sys = () => TOUCH && st.zh;      // sys：手機打中文要用系統鍵盤
   const me = net.me, say = s => { warn = s; warnTo = net.now() + 1800; };
   const push = force => { if (!R || (!force && net.now() - sentAt < 700)) return; const s = JSON.stringify(R.packet()); if (s === sent) return; sent = s; sentAt = net.now(); net.set(`${base}/progress/${me}`, R.packet()).catch?.(() => { sent = ""; }); };
   const rank = () => { const i = ro.findIndex(a => a[0] === me), k = board.l.findIndex(x => x[0] === i); return k < 0 ? 1 : k + 1; };
@@ -326,7 +326,7 @@ function playView(net, base, name, color, root, o) {
   function race() {
     R = st.zh ? new Zh.Han(st, old) : new Racer(st, old); comp = pend = null; zy = st.zy ? st.zy.split(" ") : []; sp = R.pos; spAt = 0; R.foe = {}; R.prey = {}; old = null; sent = ""; shown = {};
     if (board.r !== st.round) board = {l:[], ev:[]};
-    root.innerHTML = `<div class="play${TOUCH ? " touch" : ""}${st.zh ? " zh" : ""}${sys() ? " sys" : ""}"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>${speed(st.zh)}</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd"></button>${o.again ? `<button id="out">回首頁</button>` : ""}${o.swap ? `<button id="sw">看投影畫面</button>` : ""}</div>
+    root.innerHTML = `<div class="play${TOUCH ? " touch" : ""}${st.zh ? " zh" : ""}${sys() ? " sys" : ""}"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>${speed(st.zh)}</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd"></button>${o.again ? `<button id="out">回首頁</button>` : ""}${o.swap ? `<button id="sw">看投影畫面</button>` : ""}${o.end ? `<button id="end2">結束比賽</button>` : ""}</div>
     <div class="route"><div>${STOPS.map((s, i) => `<b style="left:${100 * i / (STOPS.length - 1)}%">${ico("stop" + i)}<span>${esc(s)}</span></b>`).join("")}<p></p></div></div>
     <div class="view"><canvas aria-hidden="true"></canvas><div class="tower"></div><div class="combo num" hidden></div><div class="held"></div><div class="flash" role="status" hidden></div><div class="prey" role="status" hidden></div><div class="guard" hidden>${ico("officer")}<b>嗶！</b></div></div>
     <div class="desk"><div class="paper"><div class="words" aria-label="${esc(st.text)}"></div><div class="cover" hidden></div></div>${st.zh ? `<div class="ime"><input id="ty" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="打字區" placeholder="用注音打在這裡，選對字就會往前跑"></div>` : ""}<div class="pup" hidden><p></p><svg aria-hidden="true"><use href="#pup"/></svg></div></div>
@@ -334,6 +334,9 @@ function playView(net, base, name, color, root, o) {
     <div class="count num" hidden></div><div class="after" hidden></div><div class="chalk" hidden>${ico("ink")}<div></div><b>${ITEMS.ink.hit}</b></div>
     ${st.zh ? "" : `<input id="ty" ${TOUCH ? `inputmode="none"` : ""} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="打字區">`}</div>`;
     if (!st.zh) { let h = "", i = 0; for (const w of st.text.split(/(?<= )/)) { h += "<w>"; for (const c of w) h += `<s class="${st.items && Core.boxAt(i + 1, R.len) ? "b" : ""}" data-i="${i++}">${esc(c)}</s>`; h += "</w>"; } $(".words", root).innerHTML = h; }
+    if (o.end) { const b = $("#end2", root); let sure; b.onclick = () => {      // 打字時容易誤點，所以要按兩次
+      if (b.classList.contains("sure")) { clearTimeout(sure); return o.end(); }
+      b.classList.add("sure"); b.textContent = "再按一次結束"; sure = setTimeout(() => { b.classList.remove("sure"); b.textContent = "結束比賽"; }, 3000); ty.focus({preventScroll:true}); }; }
     if (o.swap) $("#sw", root).onclick = o.swap; if (o.again) $("#out", root).onclick = home;
     const ty = $("#ty", root), P = $(".play", root);
     ty.onpaste = ty.ondrop = e => e.preventDefault();
@@ -347,8 +350,8 @@ function playView(net, base, name, color, root, o) {
     ty.oninput = e => { if (e.isComposing || /Composition|Paste|Drop/.test(e.inputType || "")) return; const v = ty.value; ty.value = ""; [...v].slice(0, 2).forEach(type); };
     ty.addEventListener("compositionend", () => { ty.value = ""; say("偵測到中文輸入法，請切換成英文輸入"); });
     }
-    if (!sys()) P.onpointerdown = e => { if (!e.target.closest("button")) { e.preventDefault(); ty.focus({preventScroll:true}); } };
-    $(".held", root).onclick = () => { if (R.item) useItem(); };
+    if (!sys()) P.onpointerdown = e => { if (!e.target.closest("button")) { e.preventDefault(); ty.focus({preventScroll:true}); if (st.zh && !e.button) tap(e); } };
+    $(".held", root).onclick = () => { if (R.item && !st.zh) useItem(); };
     if (TOUCH && !st.zh) {
       let up = false; const sh = $(".tk .wd", root), shift = v => { up = v; sh.classList.toggle("lock", v); };
       $(".tk", root).onpointerdown = e => {
@@ -368,7 +371,7 @@ function playView(net, base, name, color, root, o) {
   function typeZh(ty, P) {
     ty.onkeydown = e => {
       if (e.key === "Tab") return e.preventDefault();
-      if (R.mash) { e.preventDefault(); const k = /^Key([A-Z])$/.exec(e.code || ""); if (k && !e.repeat) type(k[1].toLowerCase()); return; }      // 狂按：看實體按鍵，輸入法開著也算
+      if (R.mash) { e.preventDefault(); if (e.code === "Enter" && !e.repeat) type(R.mash.key); return; }      // 麵包：以狂點畫面為主。字母鍵會被輸入法拿去變成注音，所以不用；習慣用 Enter 的人連按 Enter 也行
       if (comp || e.isComposing || e.keyCode === 229) { if (!e.repeat && !locked(net.now())) { scene.key(true); Sound.play("step"); } return; }      // 選字中：Enter、空白、數字都交給輸入法
       if (e.key === "Enter") { e.preventDefault(); const now = net.now(); if (e.repeat || performance.now() < ended.to) return; now < st.startAt + CFG.dashWin && !R.item ? launch() : useItem(); return; }
       if (/^[a-z0-9]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) say("現在是英文，請切換到中文輸入法");
@@ -387,10 +390,17 @@ function playView(net, base, name, color, root, o) {
     };
     if (sys()) {      // 手機：點畫面叫出系統鍵盤，畫面高度跟著鍵盤縮放
       const vv = window.visualViewport, fit = () => { if (!P.isConnected) return vv?.removeEventListener("resize", fit); if (vv) P.style.height = vv.height + "px"; scrollTo(0, 0); }; vv?.addEventListener("resize", fit);
-      P.onpointerdown = e => { if (R.mash && !e.target.closest("button")) { e.preventDefault(); type(R.mash.key); } };
-      P.onclick = e => { if (e.target.closest("button,.held") || R.mash) return; const now = net.now(); if (now > st.startAt - CFG.dashPre && now < st.startAt + CFG.dashWin) launch(); if (document.activeElement !== ty) ty.focus({preventScroll:true}); };
+      P.onpointerdown = e => { if (R.mash && !e.target.closest("button")) { e.preventDefault(); tap(e); } };
+      P.onclick = e => { if (e.target.closest("button") || R.mash) return; tap(e); if (document.activeElement !== ty) ty.focus({preventScroll:true}); };
       ty.onfocus = ty.onblur = () => frame();
     }
+  }
+  // 中打的道具都用點的：麵包狂點畫面、「跑！」的時候點一下加速、手上有道具就點一下使用。點輸入框，或手機鍵盤收起來時點文章，只是回去打字
+  let tapAt = 0;
+  function tap(e) {
+    const now = net.now(), gap = now - tapAt; tapAt = now; if (R.mash) return type(R.mash.key);
+    if (now > st.startAt - CFG.dashPre && now < st.startAt + CFG.dashWin && !R.item) return launch();
+    if (R.item && !e.target.closest(".ime") && !(TOUCH && document.activeElement !== $("#ty", root) && !e.target.closest(".view")) && !(gap < 400 && now < R.grace.to + 2500)) useItem();      // 麵包結束後手還沒停下來，先不要用掉下一個道具
   }
   function commit(str, base) { if (net.now() < R.freeze) pend = pend ? {base:pend.base, str:pend.str + str} : {base, str}; else feed(str, true, base); }
   function feed(str, final, base) {
@@ -436,11 +446,13 @@ function playView(net, base, name, color, root, o) {
   }
   function launch() {
     const k = R.launch(net.now()); if (!k) return;
-    if (k === "dash") { flash("起跑加速成功！", 900); Sound.play("dash"); } else { flash("太早按了，下次看到「跑！」再按", 1600); Sound.play("err"); }
+    if (k === "dash") { flash("起跑加速成功！", 900); Sound.play("dash"); } else { flash(`太早${st.zh ? "點" : "按"}了，下次看到「跑！」再${st.zh ? "點" : "按"}`, 1600); Sound.play("err"); }
     frame();
   }
   function useItem() {
+    if (st.zh && net.now() < R.grace.to) return;      // 麵包剛結束，手還在狂點，別把下一個道具也點掉
     const k = R.use(net.now()); if (!k) return;
+    if (st.zh && !TOUCH && comp && (k === "mush" || k === "rocket")) { const y = $("#ty", root); y.blur(); y.focus({preventScroll:true}); }      // 收掉選到一半的字，衝完再重新打
     if (HITS.includes(k)) { scene.add("throw", {i:k}); flash(ico(k) + `你用了${IT(k).n}！`, 1500); }
     Sound.play("use_" + k);
     // 資料庫規則只認得原本六種道具；寵物狗借用 ink 傳送，n 帶 .5 表示是狗，這樣規則不用重新發布
@@ -525,14 +537,14 @@ function playView(net, base, name, color, root, o) {
       const cur = $(".n", W); if (cur) { const y = cur.offsetTop - 14, line = parseFloat(getComputedStyle(W).lineHeight); W.scrollTop = Math.max(0, Math.round(y / line - (W.clientHeight > line * 2.6 ? 1 : 0)) * line); } trim(W);
     });
     const zh = st.zh && !R.mash && !R.t && (!R.auto || near) ? hintZh(at) : {};
-    if (st.zh && !TOUCH) put("key", (R.mash ? "m" + R.mash.key : zh.key || "") + (zh.p || ""), () => { root.querySelectorAll(".kb .on").forEach(x => x.classList.remove("on")); root.querySelectorAll(".kb i").forEach(e => { if (R.mash ? e.dataset.p === R.mash.key : zh.p ? e.dataset.p === zh.key || e.dataset.k === "L" : zh.key && e.dataset.k === zh.key) e.classList.add("on"); }); });
+    if (st.zh && !TOUCH) put("key", (zh.key || "") + (zh.p || ""), () => { root.querySelectorAll(".kb .on").forEach(x => x.classList.remove("on")); root.querySelectorAll(".kb i").forEach(e => { if (zh.p ? e.dataset.p === zh.key || e.dataset.k === "L" : zh.key && e.dataset.k === zh.key) e.classList.add("on"); }); });
     const key = st.zh ? "" : R.mash ? R.mash.key : R.t || R.auto && !near ? "" : R.capped(at) ? R.want(at) : R.want(at).toLowerCase();
     if (!st.zh && (st.kb || TOUCH)) put("key", key, k => { root.querySelectorAll(".kb .on").forEach(x => x.classList.remove("on")); if (!k) return; const b = TOUCH ? k.toLowerCase() : SH[k] || k.toLowerCase(), q = [b]; if (b !== k) q.push(TOUCH ? "L" : (FING[b] || "")[0] === "左" ? "R" : "L"); q.forEach(x => root.querySelectorAll(".kb i").forEach(e => e.dataset.k === x && e.classList.add("on"))); });
     const slip = Math.ceil((R.freeze - now) / 1000), pre = Math.ceil((st.startAt - now) / 1000), hot = TOUCH && !st.zh || document.activeElement === $("#ty", root);
     const cv = R.t ? `t` : pre > 0 ? "p" : now > st.endAt ? "e" : slip > 0 ? R.why + slip : R.auto && !near ? "a" + Math.ceil(left / 1000) : R.mash ? "m" + R.mash.key + Math.ceil((R.mash.to - now) / 1000) : hot ? "" : "f";
     const blame = (k, name) => `${ico(k)}<div><b class="who2">${esc(hitBy || "同學")}</b> 用「${name}」打中你！</div>`;
     if (pre !== shown.pre) { if (pre > 0 && pre <= 3) Sound.play("tick"); else if (pre === 0 && shown.pre === 1) Sound.play("bell"); shown.pre = pre; const c = $(".count", root), t = pre > 3 ? "預備" : pre > 0 ? pre : pre > -1 ? R.auto?.dash ? "加速！" : "跑！" : ""; c.hidden = !t; c.textContent = t; c.className = "count num" + (pre === 0 ? " now" : "") + (pre > 0 && pre < 4 ? "" : " txt"); c.style.animation = "none"; c.offsetWidth; c.style.animation = ""; }
-    put("cv", cv, v => { const c = $(".cover", root); c.hidden = !v; c.className = "cover" + (/^banana/.test(v) ? " spin" : v[0] === "p" ? " pre" : ""); c.innerHTML = !v ? "" : v === "t" ? `${ico("teacher")}${THEME.say.fin}<small>等其他同學抵達</small>` : v[0] === "p" ? `<small>賽道 ${esc(st.title)}</small>${st.zh ? sys() ? "點這裡叫出鍵盤，切到中文。" : "先把輸入法切到注音。" : ""}看到「跑！」的時候${sys() ? "再點一下" : TOUCH ? "點這裡" : "按 Enter"}，起跑加速！<small>快上課了，打字就會往前跑${st.items ? "　拿到道具也是" + (TOUCH ? "點一下就能用" : "按 Enter 使用") : ""}</small>` : v.startsWith("bump") ? ico("mush") + `<div><b class="who2">${esc(hitBy || "同學")}</b> 無敵衝刺，把你撞倒了！</div>` : v === "e" ? "上課鐘響了，時間到！" : v.startsWith("skid") ? "連續打錯，打滑了！" : v.startsWith("banana") ? blame("banana", ITEMS.banana.n) + `<small>${ITEMS.banana.hit}</small>` : v.startsWith("water") ? blame("officer", ITEMS.water.n) + `<small>${ITEMS.water.hit}</small>` : v[0] === "a" ? `<span class="num">${v[1]}</span>${ITEMS.rocket.hit}` : v[0] === "m" ? `<span class="num">${v[1].toUpperCase()}</span>${sys() ? "狂點畫面" : TOUCH ? "狂點按鍵" : `狂按 ${v[1].toUpperCase()} 鍵`}，無敵衝刺！<small>剩 ${v[2]} 秒，撞到誰誰就跌倒</small>` : sys() ? "點一下這裡，叫出鍵盤" : "點一下這裡繼續打字"; });
+    put("cv", cv, v => { const c = $(".cover", root); c.hidden = !v; c.className = "cover" + (/^banana/.test(v) ? " spin" : v[0] === "p" ? " pre" : ""); c.innerHTML = !v ? "" : v === "t" ? `${ico("teacher")}${THEME.say.fin}<small>等其他同學抵達</small>` : v[0] === "p" ? `<small>賽道 ${esc(st.title)}</small>${st.zh ? sys() ? "點這裡叫出鍵盤，切到中文。" : "先把輸入法切到注音。" : ""}看到「跑！」的時候${sys() ? "再點一下" : st.zh ? "點一下畫面" : TOUCH ? "點這裡" : "按 Enter"}，起跑加速！<small>快上課了，打字就會往前跑${st.items ? "　拿到道具也是" + (st.zh ? "點一下畫面就能用" : TOUCH ? "點一下就能用" : "按 Enter 使用") : ""}</small>` : v.startsWith("bump") ? ico("mush") + `<div><b class="who2">${esc(hitBy || "同學")}</b> 無敵衝刺，把你撞倒了！</div>` : v === "e" ? "上課鐘響了，時間到！" : v.startsWith("skid") ? "連續打錯，打滑了！" : v.startsWith("banana") ? blame("banana", ITEMS.banana.n) + `<small>${ITEMS.banana.hit}</small>` : v.startsWith("water") ? blame("officer", ITEMS.water.n) + `<small>${ITEMS.water.hit}</small>` : v[0] === "a" ? `<span class="num">${v[1]}</span>${ITEMS.rocket.hit}` : v[0] === "m" ? `${st.zh ? ico("tap") : `<span class="num">${v[1].toUpperCase()}</span>`}${st.zh ? "狂點畫面" : TOUCH ? "狂點按鍵" : `狂按 ${v[1].toUpperCase()} 鍵`}，無敵衝刺！<small>剩 ${v[2]} 秒，撞到誰誰就跌倒</small>` : sys() ? "點一下這裡，叫出鍵盤" : "點一下這裡繼續打字"; });
     put("ink", now >= R.inkTo ? 0 : now > R.inkTo - 500 ? 1 : 2, v => { const c = $(".chalk", root); c.hidden = !v; c.children[1].innerHTML = `<b class="who2">${esc(hitBy || "同學")}</b> 對你撒了「${ITEMS.ink.n}」！`; c.classList.toggle("out", v === 1); });
     pup(now);
     const n = board.l.length, back = n > 1 && (rank() - 1) / (n - 1) >= .5;
@@ -541,13 +553,13 @@ function playView(net, base, name, color, root, o) {
     const none = nb ? `再打 ${nb} 個字，拿到道具` : "前面沒有道具箱了，衝向終點！", busy = shown.bus || R.mash;
     const one = busy ? "=" + (R.auto ? "rocket" : "mush") : R.item ? !R.next && roll || R.item : "-" + none, two = busy ? R.item : R.next && (roll || R.next);
     put("held", !st.items || R.t ? "" : one + "|" + (two || ""), v => {
-      const e = $(".held", root), [a, b] = v.split("|"), k = a.slice(1), c = a[0]; $(".play", root).classList.toggle("full", !!R.next);      // 兩格都滿時，文章裡的道具箱變淡：現在打到也拿不到
+      const e = $(".held", root), [a, b] = v.split("|"), k = a.slice(1), c = a[0]; $(".play", root).classList.toggle("full", !!R.next); $(".play", root).classList.toggle("mash", !!R.mash); $(".play", root).classList.toggle("can", st.zh && !busy && !!R.item);      // 兩格都滿時，文章裡的道具箱變淡：現在打到也拿不到
       e.hidden = !v; e.className = "held" + ("-=~".includes(c) ? "" : " has"); e.classList.toggle("near", c === "-" && nb > 0 && nb <= (st.zh ? 2 : 8));
-      e.innerHTML = !v ? "" : (c === "-" ? `<i>${ico("box")}</i><div><b>還沒有道具</b><span>${k}</span></div>` : c === "~" ? `<i>${ico(k)}</i><div><b>抽道具中</b></div>` : c === "=" ? `<i>${ico(k)}</i><div><b>${IT(k).n}使用中</b></div>` : `<i>${ico(a)}</i><div><b>${IT(a).n}</b><span>${IT(a).d}</span><kbd>${TOUCH ? "點這裡使用" : "按 Enter 使用"}</kbd></div>`) + (b ? `<aside><small>下一個</small>${ico(b.replace("~", ""))}<small>${b[0] === "~" ? "抽選中" : IT(b).n}</small></aside>` : "");
+      e.innerHTML = !v ? "" : (c === "-" ? `<i>${ico("box")}</i><div><b>還沒有道具</b><span>${k}</span></div>` : c === "~" ? `<i>${ico(k)}</i><div><b>抽道具中</b></div>` : c === "=" ? `<i>${ico(k)}</i><div><b>${IT(k).n}使用中</b></div>` : `<i>${ico(a)}</i><div><b>${IT(a).n}</b><span>${IT(a).d}</span><kbd>${st.zh ? "點畫面使用" : TOUCH ? "點這裡使用" : "按 Enter 使用"}</kbd></div>`) + (b ? `<aside><small>下一個</small>${ico(b.replace("~", ""))}<small>${b[0] === "~" ? "抽選中" : IT(b).n}</small></aside>` : "");
     });
     put("guard", now < R.freeze && R.why === "water", v => { $(".guard", root).hidden = !v; });
     const saf = now < R.safe - st.shield + 2000 && now > R.freeze && now > R.inkTo && now > R.dogTo;
-    const m = now < warnTo ? warn : R.t || now < R.freeze ? "" : near ? R.auto.dash ? "起跑加速，從黃色的字開始打" : "快到站了，從黃色的字接著打" : R.auto ? "" : now < R.inkTo ? ITEMS.ink.hit : now < R.dogTo ? ITEMS.dog.hit : R.capB > R.pos && R.capA < R.capB ? IT("caps").hit : zh.bad ? `「${zh.bad}」不對，要選「${R.want(at)}」。按 ↓ 選字，或刪掉重打` : comp && R.item ? "按 Enter 送出後，再按一次 Enter 用道具" : saf ? `接下來 ${Math.round(st.shield / 1000)} 秒，道具打不到你` : st.zh && now > st.startAt && zh.p ? `下一個：${{"，":"逗號", "。":"句號", "？":"問號", "！":"驚嘆號"}[zh.p]}，按住 Shift 再按 ${zh.key}` : st.zh && st.kb && now > st.startAt && zh.z ? `下一個字：${R.want(at)}　${zh.z}` : st.kb && !TOUCH && key && now > st.startAt ? `下一個鍵：${key === " " ? "空白鍵" : key}　${FING[SH[key] || key.toLowerCase()] || ""}${key !== key.toLowerCase() || SH[key] ? "，加另一手的 Shift" : ""}` : "";
+    const m = now < warnTo ? warn : R.t || now < R.freeze ? "" : near ? R.auto.dash ? "起跑加速，從黃色的字開始打" : "快到站了，從黃色的字接著打" : R.auto ? "" : now < R.inkTo ? ITEMS.ink.hit : now < R.dogTo ? ITEMS.dog.hit : R.capB > R.pos && R.capA < R.capB ? IT("caps").hit : zh.bad ? `「${zh.bad}」不對，要選「${R.want(at)}」。按 ↓ 選字，或刪掉重打` : saf ? `接下來 ${Math.round(st.shield / 1000)} 秒，道具打不到你` : st.zh && now > st.startAt && zh.p ? `下一個：${{"，":"逗號", "。":"句號", "？":"問號", "！":"驚嘆號"}[zh.p]}，按住 Shift 再按 ${zh.key}` : st.zh && st.kb && now > st.startAt && zh.z ? `下一個字：${R.want(at)}　${zh.z}` : st.kb && !TOUCH && key && now > st.startAt ? `下一個鍵：${key === " " ? "空白鍵" : key}　${FING[SH[key] || key.toLowerCase()] || ""}${key !== key.toLowerCase() || SH[key] ? "，加另一手的 Shift" : ""}` : "";
     put("msg", (now < warnTo ? "!" : " ") + m, v => { const e = $(".msg", root); e.textContent = m; e.className = "msg" + (v[0] === "!" ? " bad" : ""); });
   }
   const parse = s => { try { return JSON.parse(s); } catch { return null; } };
