@@ -27,6 +27,7 @@ const CFG = {
   skidAfter: 3, skid: 700             // 連續打錯幾次會打滑、打滑多久
 };
 const ITEMS = ["banana", "ink", "caps", "water", "rocket", "mush"];   // 名稱和圖案在 theme.js
+const kinds = zh => zh ? ITEMS.filter(k => k !== "caps") : ITEMS;      // 班導點名要打大寫，中打用不到
 const FLAG = {bump:1, banana:1, water:1, ink:2, caps:3, rocket:4, mush:5};
 
 const level = st => CFG.levels[st && st.lv] || CFG.levels[0], lasts = (kind, st) => kind === "bump" ? CFG.bump : CFG[kind === "caps" ? "capsMs" : kind] * level(st).dur;
@@ -36,8 +37,8 @@ function odds(rank, n, waterOk, atk = 1) {
   const q = n > 1 ? (rank - 1) / (n - 1) : 1, ahead = Math.min(1, (rank - 1) / 5), behind = Math.min(1, (n - rank) / 5);
   return {banana:(90 - 85 * q) * behind * atk, ink:(14 + 6 * Math.sin(Math.PI * q)) * ahead * atk, caps:14 * ahead * atk, water:waterOk && q > .4 ? 60 * (q - .4) * atk : 0, mush:6 + 36 * q, rocket:2 + 34 * q * q};
 }
-function roll(rank, n, waterOk, rng = Math.random, atk = 1) {
-  const w = odds(rank, n, waterOk, atk); let r = rng() * Object.values(w).reduce((a, b) => a + b, 0);
+function roll(rank, n, waterOk, rng = Math.random, atk = 1, zh = false) {
+  const w = odds(rank, n, waterOk, atk); if (zh) delete w.caps; let r = rng() * Object.values(w).reduce((a, b) => a + b, 0);
   for (const k in w) if ((r -= w[k]) < 0) return k;
   return "mush";
 }
@@ -105,8 +106,8 @@ class Racer {
   box(now, rank, n, waterOk, rng) {      // 剛好打到道具箱：抽道具
     if (this.st.items && !this.item && boxAt(this.pos, this.len)) {
       const back = n > 1 && (rank - 1) / (n - 1) >= .5;
-      if (this.st.demo) { this.bag = this.bag?.length ? this.bag : [...ITEMS].sort(() => Math.random() - .5); this.item = this.bag.pop(); this.run = ride(this.k * 1000 / Math.max(1000, now - this.st.startAt - this.s), back); this.most = CFG.mushMax; return "item"; }      // 自己練習：每種道具輪流拿
-      this.item = roll(rank, n, waterOk, rng, level(this.st).atk);
+      if (this.st.demo) { this.bag = this.bag?.length ? this.bag : [...kinds(this.st.zh)].sort(() => Math.random() - .5); this.item = this.bag.pop(); this.run = ride(this.k * 1000 / Math.max(1000, now - this.st.startAt - this.s), back); this.most = CFG.mushMax; return "item"; }      // 自己練習：每種道具輪流拿
+      this.item = roll(rank, n, waterOk, rng, level(this.st).atk, this.st.zh);
       this.run = ride(this.k * 1000 / Math.max(1000, now - this.st.startAt - this.s), back); this.most = back ? CFG.mushMax : CFG.mushFront;
       if (this.item) return "item";
     }
@@ -238,7 +239,7 @@ class Engine {
   }
   fire(id, kind) {
     const now = this.net.now(), R = this.ranked(), me = R.find(x => x.id === id);
-    if (!me || !(kind in FLAG)) return;
+    if (!me || !(kind in FLAG) || !kinds(this.st.zh).includes(kind)) return;
     if (kind === "rocket" || kind === "mush") {
       const d = kind === "rocket" ? CFG.rocketMs : CFG.mushMs;
       this.fx[id] = {k:kind, to:now + d}; this.guard[id] = Math.max(this.guard[id] || 0, now + d);
@@ -284,7 +285,7 @@ class Engine {
         const box = Math.floor(b.p / CFG.boxEvery);
         if (this.st.items && !b.item && box > Math.floor(was / CFG.boxEvery) && boxAt(box * CFG.boxEvery, len)) {
           const rk = R.findIndex(x => x.id === b.id), back = R.length > 1 && rk / (R.length - 1) >= .5;
-          b.item = roll(rk + 1, R.length, now > this.waterAt, Math.random, level(this.st).atk); b.run = ride(b.cps, back); b.most = back ? CFG.mushMax : CFG.mushFront; b.useAt = now + 1000 + Math.random() * 4000;
+          b.item = roll(rk + 1, R.length, now > this.waterAt, Math.random, level(this.st).atk, this.st.zh); b.run = ride(b.cps, back); b.most = back ? CFG.mushMax : CFG.mushFront; b.useAt = now + 1000 + Math.random() * 4000;
         }
       }
       if (b.p >= len) { b.p = len; b.t = Math.round(now - this.st.startAt); continue; }
@@ -317,5 +318,5 @@ class Engine {
     await this.setState({});
   }
 }
-globalThis.Core = {CFG, odds, ITEMS, FLAG, roll, boxAt, cleanText, stats, size, Racer, Engine, makeBots};
+globalThis.Core = {CFG, odds, ITEMS, kinds, FLAG, roll, boxAt, cleanText, stats, size, Racer, Engine, makeBots};
 })();
