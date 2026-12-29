@@ -74,7 +74,7 @@ const hash = n => { n = Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d); return (n ^ n >>>
 
 class Scene {
   constructor(cv, st, color) {
-    this.cv = cv; this.g = cv.getContext("2d"); this.color = color; this.len = st.text.length; this.end = this.len * M;
+    this.cv = cv; this.g = cv.getContext("2d"); this.color = color; this.unit = st.unit || 1; this.len = st.text.length; this.end = this.len * M;
     this.pos = 0; this.vel = 0; this.v = 0; this.cars = new Map(); this.fx = []; this.last = 0; this.S = THEME.stops.length - 1; this.up = THEME.env.indexOf("stairs") + .15; this.kickv = 0; this.hurt = 0; this.near = 0; this.knock = []; this.air = 0;
     let last = 0; const props = []; this.boxes = []; this.obs = [];
     for (let i = 0; i <= this.S; i++) {
@@ -239,7 +239,7 @@ class Scene {
       const c = p.car, [x, y, k] = P(p.z, c.x), w = 1.35 * k, m = c.flag === 1 ? null : this.move(p.z), up = m && !m.o.hi ? m.h * 1.1 * k : 0, run = Math.abs(c.sp) > .3; this.shade(g, x, y, w * (c.flag === 4 ? 1.3 : .6), w * .8, .3);
       if (c.flag === 4) put(art("bus"), x, y, 2.2 * k); else { const o = man(c.color, up > .15 * k ? "jump" : run ? Math.floor(c.p * 2.2 + c.ph) & 3 : "stand"), w1 = w * o.s; if (c.flag === 1 && o.ok) { g.save(); g.translate(x, y); g.rotate(-1.35); g.drawImage(o.c, -w1 / 2, -w1 * o.r + w * .5, w1, w1 * o.r); g.restore(); } else put(o, x, y - up, w1); }
       if (c.flag > 1 && c.flag !== 4) put(art(["", "", "ink", "caps", "", "mush"][c.flag]), x, y - w * 1.5 - up, w * .7);
-      const aim = c === this.next; if (k > 3) this.tags.unshift(() => { const fs = aim ? 21 : Math.max(14, Math.min(19, k * .3)), t = aim ? `▼ ${c.name}，差 ${Math.max(1, Math.round(c.p - this.pos))} 字` : `${c.rank} ${c.name}`; g.font = `700 ${fs}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; g.textAlign = "center"; const tw = g.measureText(t).width / 2 + 4, ty = y - up - w * (c.flag > 1 ? 2.3 : 1.6); if (!aim && this.used.some(u => Math.abs(u[0] - x) < u[2] + tw && Math.abs(u[1] - ty) < 20)) return; this.used.push([x, ty, tw]); g.lineWidth = 4; g.strokeStyle = "#14264a"; g.lineJoin = "round"; g.strokeText(t, x, ty); g.fillStyle = aim ? "#ffcb05" : "#fff"; g.fillText(t, x, ty); }); if (aim && k > 3) this.tags[0].aim = 1;
+      const aim = c === this.next; if (k > 3) this.tags.unshift(() => { const fs = aim ? 21 : Math.max(14, Math.min(19, k * .3)), t = aim ? `▼ ${c.name}，差 ${Math.max(1, Math.round((c.p - this.pos) / this.unit))} 字` : `${c.rank} ${c.name}`; g.font = `700 ${fs}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; g.textAlign = "center"; const tw = g.measureText(t).width / 2 + 4, ty = y - up - w * (c.flag > 1 ? 2.3 : 1.6); if (!aim && this.used.some(u => Math.abs(u[0] - x) < u[2] + tw && Math.abs(u[1] - ty) < 20)) return; this.used.push([x, ty, tw]); g.lineWidth = 4; g.strokeStyle = "#14264a"; g.lineJoin = "round"; g.strokeText(t, x, ty); g.fillStyle = aim ? "#ffcb05" : "#fff"; g.fillText(t, x, ty); }); if (aim && k > 3) this.tags[0].aim = 1;
     } else { const [x, y, k] = P(p.z, p.x); if (p.a === "tree") this.shade(g, x, y, .5 * k, 2.2 * k, .2); put(art(p.a), x, y, p.w * k * (p.a === "tree" ? 1.25 : 1)); }
   }
 }

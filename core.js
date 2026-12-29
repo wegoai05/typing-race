@@ -55,6 +55,8 @@ function stats(p, ms) {
   return {wpm: Math.round(p.k / 5 / m), acc: p.k + p.e ? Math.round(100 * p.k / (p.k + p.e)) : 0};
 }
 
+const size = st => st.text.length * (st.zh ? 5 : 1);      // 賽道長度。中打一個字算 5 個單位，見 zh.js
+
 // 一位學生的打字狀態
 class Racer {
   constructor(st, old) {
@@ -76,7 +78,7 @@ class Racer {
   get fair() { return !this.capped() && this.at >= this.inkTo; }      // 粉筆灰和大寫單字期間打的字，速度和正確率都不計
   want(i = this.pos) { const c = this.text[i] || ""; return i >= this.capA && i < this.capB ? c.toUpperCase() : c; }
   capped(i = this.pos) { return i >= this.capA && i < this.capB; }
-  get cap() { return Math.max(this.pos, this.len - CFG.tail); }
+  get tail() { return CFG.tail; }
   key(ch, now, rank, n, waterOk, rng) {
     if (this.t || now < this.st.startAt || now >= this.st.endAt) return "";
     this.tick(now);
@@ -85,7 +87,7 @@ class Racer {
     if (this.auto) { if (now < this.auto.at + this.auto.ms - CFG.handover) return ""; this.arrive(now); }
     if (this.mash) {
       if (ch.toLowerCase() !== this.mash.key) return "";
-      if (this.mash.n < this.most && this.pos < this.len - CFG.tail) { this.mash.n++; this.pos++; }
+      if (this.mash.n < this.most && this.pos < this.len - this.tail) { this.mash.n++; this.pos++; }
       return "mash";
     }
     if (now < this.grace.to && ch.toLowerCase() === this.grace.key && ch.toLowerCase() !== this.want().toLowerCase()) return "";      // 狂按剛結束，多按的幾下不算錯
@@ -98,6 +100,9 @@ class Racer {
     this.typed = now; if (fair) this.k++;
     this.pos++; this.best = Math.max(this.best, ++this.streak); this.miss = 0;
     if (this.pos >= this.len) { this.t = Math.max(1, Math.round(now - this.st.startAt)); return "fin"; }
+    return this.box(now, rank, n, waterOk, rng) || "ok";
+  }
+  box(now, rank, n, waterOk, rng) {      // 剛好打到道具箱：抽道具
     if (this.st.items && !this.item && boxAt(this.pos, this.len)) {
       const back = n > 1 && (rank - 1) / (n - 1) >= .5;
       if (this.st.demo) { this.bag = this.bag?.length ? this.bag : [...ITEMS].sort(() => Math.random() - .5); this.item = this.bag.pop(); this.run = ride(this.k * 1000 / Math.max(1000, now - this.st.startAt - this.s), back); this.most = CFG.mushMax; return "item"; }      // 自己練習：每種道具輪流拿
@@ -105,7 +110,7 @@ class Racer {
       this.run = ride(this.k * 1000 / Math.max(1000, now - this.st.startAt - this.s), back); this.most = back ? CFG.mushMax : CFG.mushFront;
       if (this.item) return "item";
     }
-    return "ok";
+    return "";
   }
   // 起跑加速：每場只能試一次，太早按就沒有
   launch(now) {
@@ -119,8 +124,8 @@ class Racer {
     if (!it || this.t || this.auto || this.mash || now < this.freeze || now < this.st.startAt || now >= this.st.endAt) return null;
     this.clock(now);
     if (it === "rocket" || it === "mush") {
-      if (this.pos >= this.len - CFG.tail) return null;
-      if (it === "rocket") this.auto = {a:this.pos, b:Math.min(this.pos + this.run, this.len - CFG.tail), at:now, ms:CFG.rocketMs};
+      if (this.pos >= this.len - this.tail) return null;
+      if (it === "rocket") this.auto = {a:this.pos, b:Math.min(this.pos + this.run, this.len - this.tail), at:now, ms:CFG.rocketMs};
       else this.mash = {key: rng() < .5 ? "f" : "j", to: now + CFG.mushMs, n:0};
       this.hold = now + (it === "rocket" ? CFG.rocketMs : CFG.mushMs);
     }
@@ -202,7 +207,7 @@ class Engine {
     const r = this.st.round, L = [];
     for (const id in this.players) {
       const a = this.players[id], q = this.prog[id], p = q && q.r === r ? q : {p:0, k:0, e:0, s:0, t:0};
-      L.push({id, n:String(a.n), c:+a.c || 0, on:a.on !== false, p:Math.min(p.p, this.st.text.length), k:p.k, e:p.e, s:p.s, t:p.t});
+      L.push({id, n:String(a.n), c:+a.c || 0, on:a.on !== false, p:Math.min(p.p, size(this.st)), k:p.k, e:p.e, s:p.s, t:p.t});
     }
     return L.concat(this.bots.map(b => ({id:b.id, n:b.n, c:b.c, on:true, bot:true, p:Math.floor(b.p || 0), k:Math.floor(b.k || 0), e:Math.floor(b.e || 0), s:b.s || 0, t:b.t || 0})));
   }
@@ -218,7 +223,7 @@ class Engine {
     await this.net.set(this.base + "/results", null);
     await this.net.set(this.base + "/progress", null);
     await this.net.set(this.base + "/fx", null);
-    await this.setState({phase:"race", round:this.st.round + 1, text:o.text, title:o.title, items:o.items, demo:!!o.demo, lv:o.lv, shield:CFG.levels[o.lv].shield, kb:o.kb, startAt:now + 5000, endAt:now + 5000 + o.limit * 1000});
+    await this.setState({phase:"race", round:this.st.round + 1, text:o.text, title:o.title, items:o.items, demo:!!o.demo, lv:o.lv, zh:!!o.zh, gap:o.gap || [], zy:o.zy || "", shield:CFG.levels[o.lv].shield, kb:o.kb, startAt:now + 5000, endAt:now + 5000 + o.limit * 1000});
     this.last = now; this.publish(now);
   }
   lobby() { return this.setState({phase:"lobby"}); }
@@ -265,7 +270,7 @@ class Engine {
     }
   }
   stepBots(now, dt) {
-    const len = this.st.text.length, R = this.ranked();
+    const len = size(this.st), R = this.ranked();
     for (const b of this.bots) {
       if (b.t || now < b.f) continue;
       if (!b.go) { b.go = 1; if (Math.random() < .3) b.p += CFG.dashN; }      // 有三成的電腦同學會起跑加速
@@ -305,12 +310,12 @@ class Engine {
   }
   async finish() {
     if (this.st.phase !== "race") return;
-    const now = this.net.now(), len = this.st.text.length, used = Math.max(1000, Math.min(now, this.st.endAt) - this.st.startAt);
+    const now = this.net.now(), len = size(this.st), used = Math.max(1000, Math.min(now, this.st.endAt) - this.st.startAt);
     this.results = this.ranked().map((a, i) => { const s = stats(a, a.t || used); return {id:a.id, n:a.n, c:a.c, rank:i + 1, t:a.t || 0, wpm:s.wpm, acc:s.acc, pct:Math.floor(100 * a.p / len)}; });
     this.st = {...this.st, phase:"done"};
     await this.net.set(this.base + "/results", JSON.stringify(this.results));
     await this.setState({});
   }
 }
-globalThis.Core = {CFG, odds, ITEMS, FLAG, roll, boxAt, cleanText, stats, Racer, Engine, makeBots};
+globalThis.Core = {CFG, odds, ITEMS, FLAG, roll, boxAt, cleanText, stats, size, Racer, Engine, makeBots};
 })();
