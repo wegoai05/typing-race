@@ -26,13 +26,13 @@ const stages = zh => [1, 2, 3, 4].map(l => `<div class="cup"><b>${LEVELS[l]}<sma
 
 /* ---------- 練習選單元 ---------- */
 const isZh = () => mem("lang") === "zh", zlen = () => +(mem("zlen") || 2);
-const unit = (zh = isZh()) => texts(zh).find(t => t.no === mem(zh ? "unitz" : "unit"));      // 沒選就是隨機，從故事盃抽一篇。中打和英打分開記
+const unit = (zh = isZh()) => texts(zh).find(t => t.no === mem(zh ? "unitz" : "unit"));      // 沒選就是隨機，從故事盃和挑戰盃抽一篇。中打和英打分開記
 function units(start) {
   const b = document.createElement("div"); b.className = "dress units"; let zh = isZh(), len = zlen(), v;
   const draw = () => {
     v = texts(zh).indexOf(unit(zh)); v = v < 0 ? "" : String(v);
-    b.innerHTML = `<div><h2>選練習單元</h2>${langs(zh)}<div class="cups" role="radiogroup" aria-label="選練習單元">${stages(zh)}<button type="button" role="radio" data-t="">隨機：從故事盃抽一篇</button></div>${zh ? lens(len) : ""}<p class="peek"></p><div class="end"><button class="txt" type="button">取消</button><button class="go">開始練習</button></div></div>`;
-    const show = () => { b.querySelectorAll("[data-t]").forEach(x => x.setAttribute("aria-checked", x.dataset.t === v)); b.querySelectorAll("[data-n]").forEach(x => x.setAttribute("aria-pressed", +x.dataset.n === len)); $(".peek", b).innerHTML = v === "" ? "<b>隨機</b>　每次從故事盃的四篇裡抽一篇" : about(texts(zh)[v], zh, len); };
+    b.innerHTML = `<div><h2>選練習單元</h2>${langs(zh)}<div class="cups" role="radiogroup" aria-label="選練習單元">${stages(zh)}<button type="button" role="radio" data-t="">隨機：從故事盃、挑戰盃抽一篇</button></div>${zh ? lens(len) : ""}<p class="peek"></p><div class="end"><button class="txt" type="button">取消</button><button class="go">開始練習</button></div></div>`;
+    const show = () => { b.querySelectorAll("[data-t]").forEach(x => x.setAttribute("aria-checked", x.dataset.t === v)); b.querySelectorAll("[data-n]").forEach(x => x.setAttribute("aria-pressed", +x.dataset.n === len)); $(".peek", b).innerHTML = v === "" ? "<b>隨機</b>　每次從故事盃和挑戰盃的八篇裡抽一篇" : about(texts(zh)[v], zh, len); };
     b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { v = x.dataset.t; show(); }); b.querySelectorAll("[data-n]").forEach(x => x.onclick = () => { len = +x.dataset.n; show(); }); show();
     b.querySelectorAll("[data-l]").forEach(x => x.onclick = () => { zh = !!x.dataset.l; draw(); });
     $(".txt", b).onclick = () => b.remove();
@@ -574,7 +574,7 @@ async function solo() {
   await h.set(base + "/host", "host"); const st = {phase:"lobby", round:0, text:"", title:""}; await h.set(base + "/state", st); await E.open(st);
   const name = mem("name") || "我", color = myLook();
   await p.set(`${base}/players/me`, {n:name, c:color, on:true});
-  const go = () => { const zh = isZh(), Z = texts(zh).filter(t => t.lv === 3), t = unit() || Z[Math.random() * Z.length | 0], z = zh && Zh.pick(t, zlen()); A.hidden = false; B.hidden = true; E.setBots(41, STARS, zh ? null : CLASS_WPM); return E.start({text:zh ? z.text : t.x, zh, gap:z?.gap, zy:z?.zy, title:`${t.no} ${t.n}`, limit:zh ? {1:120, 2:180, 4:300}[zlen()] : 180, items:true, demo:true, lv:CFG.lv, kb:true}); };
+  const go = () => { const zh = isZh(), Z = texts(zh).filter(t => t.lv >= 3), t = unit() || Z[Math.random() * Z.length | 0], z = zh && Zh.pick(t, zlen()); A.hidden = false; B.hidden = true; E.setBots(41, STARS, zh ? null : CLASS_WPM, ACES[zh ? "zh" : "en"]); return E.start({text:zh ? z.text : t.x, zh, gap:z?.gap, zy:z?.zy, title:`${t.no} ${t.n}`, limit:zh ? {1:120, 2:180, 4:300}[zlen()] : 180, items:true, demo:true, lv:CFG.lv, kb:true}); };
   const swap = () => { A.hidden = !A.hidden; B.hidden = !B.hidden; dispatchEvent(new Event("resize")); if (!A.hidden) $("#ty")?.focus(); };
   await go();
   playView(p, base, name, color, A, {quit:home, swap, E, again:go});

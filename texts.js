@@ -11,21 +11,23 @@ globalThis.TEXTS = [
   {lv:2, n:"女王派對路", k:"Q Y P", t:"The Quiet Party", x:"Every year the happy queen has a quiet party. Pretty puppies play piano; pink pigs play the pipes. You may enjoy plenty of yummy apple pie, but you must keep quiet. Quick, copy the party steps, or the queen may politely ask you to quit."},
   {lv:2, n:"披薩動物園", k:"Z", t:"The Pizza Zoo", x:"Zoe and Zack ride a crazy zebra to the pizza zoo. A lazy lizard dozes in the breeze; a dizzy bee buzzes in a maze. Zack finds twelve frozen pizzas, and Zoe wins a prize for a hard puzzle. What an amazing zoo; even the lizard was amazed."},
   {lv:2, n:"益智特快車", k:"全部字母", t:"The Quiz Express", x:"Our quiz team woke up early on Wednesday; the next quiz was at six. We packed two extra pizzas and took an express train. Question after question, we kept up a good pace. With a lucky guess, we won the prize; everybody jumped for joy."},
-  {lv:3, n:"小狗大衝刺", k:"全部字母", t:"My Dog Lucky", x:"I have a small brown dog. His name is Lucky. Every morning he waits for me by the door. After school we run in the park and play with a red ball. He is not very fast, but he never gives up. At night he sleeps next to my bed. He is my best friend."},
-  {lv:3, n:"雨天校門口", k:"全部字母", t:"A Rainy Day", x:"It is raining hard today. I forgot my umbrella, so I wait at the school gate. My friend Amy comes and smiles at me. She has a big yellow umbrella. We walk home together and talk about our favorite songs. My shoes are wet, but I feel happy."},
-  {lv:3, n:"夜市大街", k:"全部字母", t:"The Night Market", x:"On Friday night my family goes to the night market. There are many lights and many people. My brother wants to play games, and my mom looks for cheap socks. I buy a big piece of chicken. We walk for two hours. My legs are tired, but I am full."},
-  {lv:3, n:"末班列車", k:"全部字母", t:"The Lost Phone", x:"Kevin left his phone on the train and did not notice until he got home. His sister told him to stay calm and call the number. After a few rings, an old man answered. He waited at the last station until Kevin came and thanked him many times."},
-  {lv:4, n:"機器人大賽", k:"全部字母、數字和標點", t:"The Robot Contest", x:"Our team spent three months building a robot. On the morning of the contest, one of its wheels suddenly stopped working. \"Don't panic,\" said Mia. \"We still have 20 minutes.\" We discovered that a tiny screw was missing and fixed it in time."},
-  {lv:4, n:"海洋保衛戰", k:"全部字母、數字和標點", t:"Plastic in the Sea", x:"Every year, millions of tons of plastic end up in the ocean. A bag dropped on the street can be carried by rain into a river, and then to the sea. Turtles often mistake it for food. What can we do? Small habits are powerful when people share them."},
-  {lv:4, n:"給未來的信", k:"全部字母、數字和標點", t:"A Letter to Myself", x:"Dear future me, do you still play the guitar? Do you still laugh too loudly in movie theaters? Right now, I'm nervous about my new school, because I won't know anyone there. I hope you have learned to be brave. Please call Grandma more often!"},
-  {lv:4, n:"馬拉松之牆", k:"全部字母、數字和標點", t:"The First Marathon", x:"A marathon is 42.195 kilometers long. Runners often talk about \"the wall,\" a moment when every step feels impossible. The secret is not to think about the finish line. Instead, choose something close, like the next tree, and keep going."}
+  {lv:3, n:"等待的老狗", k:"全部字母", t:"The Dog Who Waited", x:"Every afternoon, an old dog waited outside the station, even after his owner had passed away. Strangers brought him food, but he never followed them home. In the end, people understood that loyalty is not a habit; it is a choice made every day."},
+  {lv:3, n:"雨天校門口", k:"全部字母、引號", t:"The Shared Umbrella", x:"I pretended not to notice Amy standing alone in the rain, because we had argued the day before. Then she lifted her umbrella and said, \"There is room for two.\" Neither of us apologized, but the silence between us no longer felt cold."},
+  {lv:3, n:"夜市大街", k:"全部字母", t:"Behind the Night Market", x:"Tourists remember the bright lights and the smell of fried chicken. I remember my uncle's hands, which were covered with small burns. He had sold noodles here for twenty years. Behind every cheap meal, someone has been standing since noon."},
+  {lv:3, n:"末班列車", k:"全部字母、引號", t:"The Last Train", x:"An old man found my phone on the last train and waited two hours to return it. When I offered him money, he shook his head. \"Someone once did this for me,\" he said. \"Just pass it on.\" I still think of him whenever I am in a hurry."},
+  {lv:4, n:"機器會寫詩", k:"全部字母、數字和標點", t:"Can a Machine Create?", x:"A computer can write a poem in 3 seconds, but does it know what sadness feels like? Some say creativity is only a matter of patterns. Others argue that art begins with experience. Perhaps the better question is this: what do we want to say?"},
+  {lv:4, n:"海洋保衛戰", k:"全部字母、數字和標點", t:"The Price of Convenience", x:"Scientists have found tiny pieces of plastic in the deepest parts of the ocean, where no human could survive without a machine. We invented a material that lasts for centuries, and then used it for 15 minutes. Convenience, it seems, has a price."},
+  {lv:4, n:"給未來的信", k:"全部字母、數字和標點", t:"A Letter to Myself", x:"Dear future me, have you become the person I imagined, or someone better? Right now, I'm afraid of making the wrong choice. Grandma says mistakes are only expensive if we refuse to learn from them. I hope you've made at least 100 by now!"},
+  {lv:4, n:"馬拉松之牆", k:"全部字母、數字和標點", t:"Hitting the Wall", x:"Around the 30th kilometer, many marathon runners \"hit the wall\": their energy runs out, and every step feels impossible. Experienced runners don't think about the finish line. They choose the next tree, reach it, and then choose another one."}
 ];
 globalThis.LEVELS = {1:"起步盃", 2:"標準盃", 3:"故事盃", 4:"挑戰盃"};
 { const c = {}; TEXTS.forEach(t => t.no = t.lv + "-" + (c[t.lv] = (c[t.lv] || 0) + 1)); }
 
-// 自己練習時，電腦同學的名字。每場隨機抽 41 位，想加角色就直接加在後面，用空格隔開
 // 一個班實際測到的英打速度（每分鐘字數，沒有姓名），自己練習時電腦同學照這個分布跑。換班級就換這串數字
 globalThis.CLASS_WPM = [9, 11, 13, 13, 13, 13, 13, 14, 14, 15, 15, 15, 16, 16, 17, 18, 18, 19, 19, 19, 20, 20, 20, 20, 22, 23, 24, 24, 26, 27, 27, 27, 27, 29, 29, 30, 30, 31, 34];
+// 自己練習時，前 7 名高手的速度（en 英打 WPM，zh 中打每分鐘字數），想更難就調高
+globalThis.ACES = {en:[52, 60, 68, 77, 86, 96, 108], zh:[52, 58, 64, 70, 77, 85, 95]};
+// 自己練習時，電腦同學的名字。每場隨機抽 41 位，想加角色就直接加在後面，用空格隔開
 globalThis.STARS = `
 魯夫 索隆 娜美 騙人布 香吉士 喬巴 羅賓 佛朗基 布魯克 吉貝爾 艾斯 薩波 漢考克
 鳴人 佐助 小櫻 卡卡西 鹿丸 我愛羅 雛田 鼬 自來也 綱手 小李 寧次

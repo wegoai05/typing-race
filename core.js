@@ -202,13 +202,13 @@ class Engine {
   }
   close() { this.unsubs.forEach(f => f()); }
   reset(k) { Object.assign(k, {p:0, k:0, e:0, s:0, t:0, f:0, item:null, next:null, useAt:0, box:0, run:0, go:0}); }
-  setBots(n, names, wpm) {      // names：自己練習時用的角色名單，每場隨機抽；wpm：一個班的實際速度，照這個分布分給電腦同學
+  setBots(n, names, wpm, aces = []) {      // names：自己練習時用的角色名單，每場隨機抽；wpm：一個班的實際速度，照這個分布分給電腦同學；aces：幾個高手的速度，其他人照舊
     n = Math.max(0, Math.min(55, n | 0));
     this.bots = this.bots.slice(0, n).concat(makeBots(n).slice(this.bots.length)); this.bots.forEach(b => this.reset(b));
     if (names) { const L = [...names]; this.bots.forEach(b => { if (L.length) b.n = L.splice(Math.random() * L.length | 0, 1)[0]; b.c = (b.c | 0) + (Math.random() < .2 ? (1 + (Math.random() * 8 | 0)) / 100 : 0); }); }      // 約兩成穿動物造型
     if (wpm) { let L = []; this.bots.forEach(b => { if (!L.length) L = [...wpm]; b.cps = L.splice(Math.random() * L.length | 0, 1)[0] / 12 * (.95 + Math.random() * .1); }); }      // 每場上下差 5% 以內
     else if (this.real) { const M = makeBots(n); this.bots.forEach((b, i) => b.cps = M[i].cps); }
-    this.real = !!wpm;
+    this.real = !!(wpm || aces.length); const B = [...this.bots]; aces.forEach(w => { if (B.length) B.splice(Math.random() * B.length | 0, 1)[0].cps = w / 12 * (.95 + Math.random() * .1); });
     this.roster(); this.onchange();
   }
   all() {
