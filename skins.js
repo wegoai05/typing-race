@@ -103,7 +103,7 @@ const CLASSIC = [null,      // 原本的 8 個造型
 const NEW = true, A = globalThis.SKIN_ART;
 // 側面圖檔：兩格之間上下跳、前後傾，看起來像在跑。腳下的圓盤是代表色
 const shot = (id, f, a = A.side[id]) => { const s = Math.min(84 / a[1], 66 / a[0]), w = a[0] * s, h = a[1] * s; return `<ellipse cx="37" cy="76" rx="${f ? 21 : 25}" ry="4" fill="currentColor" opacity=".9"/><image href="${a[2]}" x="${37 - w / 2}" y="${77 - h - (f ? 3 : 0)}" width="${w}" height="${h}" transform="rotate(${f ? 3 : -2} 37 40)"/>`; };
-// 背影圖檔（還沒有，先用 skins10.js 畫的）
+// 背影畫在 skins10.js。如果有背影圖檔，會改用圖檔
 const rear = (id, f, a = A.back[id]) => { const s = Math.min(112 / a[1], 84 / a[0]), w = a[0] * s, h = a[1] * s; return `<image href="${a[2]}" x="${32 - w / 2}" y="${95 - h - (f === 1 || f === 3 ? 3 : 0)}" width="${w}" height="${h}" transform="rotate(${({0:-3, 2:3})[f] || 0} 32 90)"/>`; };
 const SKINS = NEW && A ? [null, ...SKINS10.map(s => ({n:s.n, side:f => shot(s.id, f), back:(f, C) => `<ellipse cx="32" cy="92" rx="25" ry="4" fill="${C}" opacity=".9"/>` + (A.back[s.id] ? rear(s.id, f) : s.back(f))}))] : CLASSIC;
 const N = SKINS.length - 1, part = c => [c | 0, Math.round((c % 1) * 100)], join = (color, skin) => skin ? +(color + skin / 100).toFixed(2) : color;
