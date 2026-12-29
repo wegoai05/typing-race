@@ -18,10 +18,26 @@ function ticker(f, ms) {
 }
 let cleanup = []; const leave = () => { cleanup.forEach(f => f()); cleanup = []; };
 
+const stages = () => [1, 2, 3, 4].map(l => `<div class="cup"><b>${LEVELS[l]}<small>${"★".repeat(l)}</small></b>${TEXTS.map((t, i) => t.lv === l ? `<button type="button" role="radio" data-t="${i}"><span class="num">${t.no}</span>${esc(t.n)}</button>` : "").join("")}</div>`).join("");
+
+/* ---------- 練習選單元 ---------- */
+const unit = () => TEXTS.find(t => t.no === mem("unit"));      // 沒選就是隨機，從故事盃抽一篇
+function units(start) {
+  const b = document.createElement("div"); b.className = "dress units";
+  b.innerHTML = `<div><h2>選練習單元</h2><div class="cups" role="radiogroup" aria-label="選練習單元">${stages()}<button type="button" role="radio" data-t="">隨機：從故事盃抽一篇</button></div><p class="peek"></p><div class="end"><button class="txt" type="button">取消</button><button class="go">開始練習</button></div></div>`;
+  let v = TEXTS.indexOf(unit()); v = v < 0 ? "" : String(v);
+  const show = () => { const t = v === "" ? null : TEXTS[v]; b.querySelectorAll("[data-t]").forEach(x => x.setAttribute("aria-checked", x.dataset.t === v));
+    $(".peek", b).innerHTML = t ? `<b>${t.no} ${esc(t.n)}</b>　練習按鍵：${esc(t.k)}<br><i>${esc(t.x.slice(0, 60))}...</i>` : "<b>隨機</b>　每次從故事盃的四篇裡抽一篇"; };
+  b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { v = x.dataset.t; show(); }); show();
+  $(".txt", b).onclick = () => b.remove();
+  $(".go", b).onclick = () => { mem("unit", v === "" ? null : TEXTS[v].no); b.remove(); start(); };
+  app.append(b);
+}
+
 /* ---------- 首頁 ---------- */
 function home() {
   leave(); tab("role", null);
-  app.innerHTML = `<div class="home"><header>${coverArt()}<p class="clk"><span class="num">8:09</span>再一分鐘就上課</p><h1>打字<br>別遲到<em>！</em></h1><p>從校車一路跑到電腦教室，打得越快，越準時到。</p><div class="play1"><button id="solo">開始練習</button><span>自己一個人也能玩，<br>和 41 位電腦同學比一場</span></div></header>
+  app.innerHTML = `<div class="home"><header>${coverArt()}<p class="clk"><span class="num">8:09</span>再一分鐘就上課</p><h1>打字<br>別遲到<em>！</em></h1><p>從校車一路跑到電腦教室，打得越快，越準時到。</p><div class="play1"><button id="solo">開始練習</button><button id="unit"><small>練習單元，點這裡換</small>${unit() ? unit().no + " " + esc(unit().n) : "隨機"}</button></div></header>
   <div class="doors"><form id="join"><h2>加入比賽</h2><div class="two"><label>房號<input id="jc" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位數" required pattern="[0-9]{4}"></label><label>座號<input id="js" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="07" required pattern="[0-9]{1,2}" title="請填數字"></label><label>姓名<input id="jn" maxlength="9" autocomplete="off" placeholder="小明" required></label><button class="go">出發</button></div></form>
   <div class="alt"><div><h2>老師開房間</h2><p>投影給全班看，學生輸入房號加入</p></div><button id="host">開新房間</button></div>
   <div class="alt look"><div><h2>選造型</h2><p>換角色和代表色</p></div><span class="now">${av(myLook())}</span><button id="skin">打開造型櫃</button></div>
@@ -31,7 +47,7 @@ function home() {
   $("#join").onsubmit = async e => { e.preventDefault(); const b = $("#join button"), w = $("#jn").value.trim(), n = $("#js").value.trim() + " " + w; if (!w) return; b.disabled = true; mem("name", n);
     try { await join(await online(), $("#jc").value, n); } catch (x) { fail(x); b.disabled = false; } };
   $("#host").onclick = async e => { e.target.disabled = true; try { await hostRoom(await online()); } catch (x) { fail(x); e.target.disabled = false; } };
-  $("#solo").onclick = solo;
+  $("#solo").onclick = solo; $("#unit").onclick = () => units(solo);
   $("#skin").onclick = () => { const b = document.createElement("div"); b.className = "dress"; b.innerHTML = `<div><h2>選造型</h2><div class="mycar">${both(myLook())}</div><div class="wdr"></div><button class="go">好了</button></div>`; app.append(b); wardrobe($(".wdr", b), () => $(".mycar", b).innerHTML = both(myLook())); $(".go", b).onclick = () => { b.remove(); $(".look .now").innerHTML = av(myLook()); }; };
 }
 const fail = x => { console.error(x); toast(x.user || (/quota|too-many/i.test(x.code || "") ? "短時間內新加入的電腦太多，請稍後再試" : "連不上伺服器，請檢查網路後再試一次")); };
@@ -69,7 +85,7 @@ function hostView(E, root, soloBtn) {
   const draw = () => { if (E.st.phase !== phase) { phase = E.st.phase; clearInterval(raf); ({lobby:setup, race:() => { raf = stage(E, root, soloBtn); }, done:() => results(root, E.results || [], {E, soloBtn})})[phase](); } else if (phase === "lobby") chips(); };
   const setup = () => {
     root.innerHTML = `<div class="setup"><form><h2>這場比賽</h2>
-    <input type="hidden" id="tx"><div class="cups" role="radiogroup" aria-label="選擇賽道">${[1, 2, 3, 4].map(l => `<div class="cup"><b>${LEVELS[l]}<small>${"★".repeat(l)}</small></b>${TEXTS.map((t, i) => t.lv === l ? `<button type="button" role="radio" data-t="${i}"><span class="num">${t.no}</span>${esc(t.n)}</button>` : "").join("")}</div>`).join("")}<button type="button" role="radio" data-t="own">自訂賽道：貼上自己的文章</button></div><p class="peek"></p>
+    <input type="hidden" id="tx"><div class="cups" role="radiogroup" aria-label="選擇賽道">${stages()}<button type="button" role="radio" data-t="own">自訂賽道：貼上自己的文章</button></div><p class="peek"></p>
     <label id="ownl" hidden>自己的文章<textarea id="own" rows="5" placeholder="貼上英文，50 到 1500 字元"></textarea></label>
     <div class="row"><label>時間上限<select id="lim">${[1, 2, 3, 4, 5].map(m => `<option value="${m * 60}">${m} 分鐘</option>`).join("")}</select></label><label>電腦同學<input id="bn" type="number" min="0" max="55" value="${E.bots.length}"></label></div>
     <label class="chk"><input type="checkbox" id="it">開啟道具</label>
@@ -174,7 +190,7 @@ function results(root, L, {E, me, soloBtn, again}) {
   Sound.music(false); if (!me || again) Sound.play("win", 3);
   const top = L.find(a => a.t), P = [L[1], L[0], L[2]].map(a => a ? `<div>${av(a.c)}<br>${esc(a.n)}<p><span class="num">${a.rank}</span>${a.wpm} WPM，正確率 ${a.acc}%</p></div>` : "<div></div>").join("");
   const mine = me && L.find(a => a.id === me);
-  root.innerHTML = `<div class="res"><div class="bar"><h2>${mine ? `你是第 ${mine.rank} 名，每分鐘 ${mine.wpm} 個字，正確率 ${mine.acc}%` : "比賽結果"}</h2>${E && !soloBtn ? `<button class="go" id="re">再來一場</button><button id="cp">複製成績</button>` : again ? `<button class="go" id="re">再練一次</button><button id="hm">回首頁</button>` : `<b>等老師開始下一場</b>`}</div><div class="kerb"></div><div class="pod">${P}<aside>${ico("teacher")}<b>${esc(top ? THEME.say.win(top.n) : "上課鐘響了，下次早點到電腦教室！")}</b></aside></div>
+  root.innerHTML = `<div class="res"><div class="bar"><h2>${mine ? `你是第 ${mine.rank} 名，每分鐘 ${mine.wpm} 個字，正確率 ${mine.acc}%` : "比賽結果"}</h2>${E && !soloBtn ? `<button class="go" id="re">再來一場</button><button id="cp">複製成績</button>` : again ? `<button class="go" id="re">再練一次</button><button id="un">換單元</button><button id="hm">回首頁</button>` : `<b>等老師開始下一場</b>`}</div><div class="kerb"></div><div class="pod">${P}<aside>${ico("teacher")}<b>${esc(top ? THEME.say.win(top.n) : "上課鐘響了，下次早點到電腦教室！")}</b></aside></div>
   <div class="sort" role="group" aria-label="排序"><button type="button" data-s="1">依座號</button><button type="button" data-s="">依名次</button></div><div class="list"></div></div>`;
   const seats = L.some(a => seat(a.n) < Infinity) && !again; let order = L;
   const list = on => {
@@ -186,7 +202,7 @@ function results(root, L, {E, me, soloBtn, again}) {
     $("#re", root).onclick = () => E.lobby();
     $("#cp", root).onclick = () => { const s = "名次\t名字\t完成時間\tWPM\t正確率\t完成度\n" + order.map(a => [a.rank, a.n, a.t ? mmss(a.t) : "", a.wpm, a.acc + "%", a.pct + "%"].join("\t")).join("\n");
       navigator.clipboard.writeText(s).then(() => toast("已複製，可以直接貼到 Excel 或 Google 試算表"), () => toast("瀏覽器不允許複製，請直接選取表格")); };
-  } else if (again) { $("#re", root).onclick = again; $("#hm", root).onclick = home; }
+  } else if (again) { $("#re", root).onclick = again; $("#un", root).onclick = () => units(again); $("#hm", root).onclick = home; }
 }
 
 /* ---------- 學生 ---------- */
@@ -387,7 +403,7 @@ async function solo() {
   await h.set(base + "/host", "host"); const st = {phase:"lobby", round:0, text:"", title:""}; await h.set(base + "/state", st); await E.open(st);
   const name = mem("name") || "我", color = myLook();
   await p.set(`${base}/players/me`, {n:name, c:color, on:true});
-  const go = () => { const L = TEXTS.filter(t => t.lv === 3), t = L[Math.random() * L.length | 0]; A.hidden = false; B.hidden = true; E.setBots(41, STARS); return E.start({text:t.x, title:`${t.no} ${t.n}`, limit:180, items:true, demo:true, lv:CFG.lv, kb:true}); };
+  const go = () => { const L = TEXTS.filter(t => t.lv === 3), t = unit() || L[Math.random() * L.length | 0]; A.hidden = false; B.hidden = true; E.setBots(41, STARS); return E.start({text:t.x, title:`${t.no} ${t.n}`, limit:180, items:true, demo:true, lv:CFG.lv, kb:true}); };
   const swap = () => { A.hidden = !A.hidden; B.hidden = !B.hidden; dispatchEvent(new Event("resize")); if (!A.hidden) $("#ty")?.focus(); };
   await go();
   playView(p, base, name, color, A, {quit:home, swap, E, again:go});

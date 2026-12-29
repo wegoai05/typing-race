@@ -255,3 +255,8 @@ kbd{font:700 15px var(--mono);background:#fff;color:var(--ink);border:2px solid 
 /* 造型：側面和背影並排 */
 .wait .mycar{padding:14px 26px}
 .dress .mycar,.wait .mycar{display:flex;justify-content:center;align-items:flex-end;gap:18px;width:auto;aspect-ratio:auto;height:clamp(110px,20vh,170px)}.dress .mycar svg,.wait .mycar svg{width:auto;height:100%;aspect-ratio:.84}.dress .mycar svg+svg,.wait .mycar svg+svg{aspect-ratio:88/116}
+
+/* 練習選單元 */
+.home .play1 #unit{background:#fffdf7;border-color:#fffdf7;color:#14264a;font-size:clamp(17px,1.4vw,22px);line-height:1.25;padding:0 1em;text-align:left;box-shadow:0 6px 0 #8f9bb5,0 14px 26px #0d1c3a80}.home .play1 #unit:hover{background:#e9eefb}#unit small{display:block;font-size:13px;font-weight:700;opacity:.75}
+.units .cups{width:100%}.units .cups button{border:2px solid #d3d8e4;border-radius:10px;background:#fff;color:#14264a}.units .cups [aria-checked=true]{background:var(--y);border-color:#14264a}.units .peek{width:100%;min-height:3.2em;margin:0}.units .end{display:flex;gap:18px;align-items:center;position:sticky;bottom:0;background:#fffdf7;padding-top:6px;width:100%;justify-content:center}.units .go{min-width:180px}
+@media(max-width:900px){.home .play1{gap:10px}.home .play1 button{padding-inline:.9em}.units.dress>div{gap:8px}.units .cups button{min-height:52px}.units .cups .num{font-size:20px}.units .cups{gap:5px}}
