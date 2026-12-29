@@ -31,7 +31,7 @@ const sway = f => ({0:-4, 1:0, 2:4, 3:0})[f] || 0;
 const W = {   // 兩個角度共用的顏色
   peng:"#34508c", shib:"#f2a04e", cream:"#fff1d8", bun:"#fff9f2", pink:"#ffabc0", bear:"#3b3848", cat:"#fff3e0", org:"#f59a3c", dark:"#4a4150", mag:"#2f7be0", ink:"#22253a", red:"#f2503b", frog:"#8bd450", frogD:"#5dab32", dino:"#9474ee", yel:"#ffcf33"
 };
-const SKINS = [null,
+const CLASSIC = [null,      // 原本的 8 個造型
   /* 1 小企鵝：耳罩式耳機＋圍巾 */
   {n:"小企鵝",
     side:f => legB(f, "#ff9d2e", "#ff9d2e", 4) + p(f ? "M46 50q10-1 13 6-7 3-13 0z" : "M30 48q-13 1-18 11 9 3 18-2z", W.peng) + legF(f, "#ff9d2e", "#ff9d2e", 4)
@@ -99,6 +99,13 @@ const SKINS = [null,
     back:(f, C) => bl(f, W.dino, W.dino, "#d9c9ff", 10) + ba(f, W.dino, W.dino, 15) + bt(W.dino) + `<g transform="rotate(${sway(f)} 32 66)">` + p("M20 63q12-6 24 0 1 13 10 18 7 3 15-1-5 14-22 14Q22 93 20 63z", W.dino) + p("M27 62h10l-4-9zM30 73l9-2-7-7zM36 82l8-4-9-4zM46 88l5-6-9-1z", W.yel) + "</g>" + bh(W.dino, 24, 21)
       + p("M25 7L32-9 39 7zM24.500 25l7.500-14 7.500 14zM26 42l6-12 6 12z", W.yel) + line("M8 24q8-3 16-4M56 24q-8-3-16-4", K, 9) + line("M8 24q8-3 16-4M56 24q-8-3-16-4", C, 5.500) + p(`M54 25q10 0 16 ${8 + sway(f)}l-5 1 1 6q-9-3-14-10z`, C) + e(54, 24, 4, 4.500, C)}
 ];
+// 現在用老師提供的 10 個角色。想改回原本的 8 個造型，把 NEW 改成 false
+const NEW = true, A = globalThis.SKIN_ART;
+// 側面圖檔：兩格之間上下跳、前後傾，看起來像在跑。腳下的圓盤是代表色
+const shot = (id, f, a = A.side[id]) => { const s = Math.min(84 / a[1], 66 / a[0]), w = a[0] * s, h = a[1] * s; return `<ellipse cx="37" cy="76" rx="${f ? 21 : 25}" ry="4" fill="currentColor" opacity=".9"/><image href="${a[2]}" x="${37 - w / 2}" y="${77 - h - (f ? 3 : 0)}" width="${w}" height="${h}" transform="rotate(${f ? 3 : -2} 37 40)"/>`; };
+// 背影圖檔（還沒有，先用 skins10.js 畫的）
+const rear = (id, f, a = A.back[id]) => { const s = Math.min(112 / a[1], 84 / a[0]), w = a[0] * s, h = a[1] * s; return `<image href="${a[2]}" x="${32 - w / 2}" y="${95 - h - (f === 1 || f === 3 ? 3 : 0)}" width="${w}" height="${h}" transform="rotate(${({0:-3, 2:3})[f] || 0} 32 90)"/>`; };
+const SKINS = NEW && A ? [null, ...SKINS10.map(s => ({n:s.n, side:f => shot(s.id, f), back:(f, C) => `<ellipse cx="32" cy="92" rx="25" ry="4" fill="${C}" opacity=".9"/>` + (A.back[s.id] ? rear(s.id, f) : s.back(f))}))] : CLASSIC;
 const N = SKINS.length - 1, part = c => [c | 0, Math.round((c % 1) * 100)], join = (color, skin) => skin ? +(color + skin / 100).toFixed(2) : color;
 /* 一般同學的側面：和背影同一套制服、書包。奇數色是馬尾女生，偶數色是男生 */
 const kid = (f, girl) => { const S = "#f8cfa8", H = girl ? "#4a2f24" : "#2a2230";
