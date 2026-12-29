@@ -54,7 +54,7 @@ function guide(zh) {
     ${zh ? step("打字往前跑", word("我在操場跑步", 2), "照著黃色的字打。字選對就往前跑，不用等送出。選錯了就重選，或刪掉重打。", "切到注音，按 <kbd>↓</kbd> 選字", "點畫面叫出鍵盤，切到中文") : step("打字往前跑", word("run to school", 4), "照著黃色的字打，打對就往前跑。大寫字母打小寫也算對。", "切到英文輸入法", "用畫面上的按鍵")}
     ${step("拿道具、用道具", zh ? word("我在操場跑步", 2, 4) : word("run to school", 4, 9), `打到頭上有<svg class="bx" aria-label="問號道具箱"><use href="#box"/></svg>的字，就會拿到一個道具。最多存兩個，先拿到的先用，用掉後下一個會補上來。${zh ? "電腦選字時，第一次 Enter 是送出文字，再按一次才會用道具。" : ""}`, "按 <kbd>Enter</kbd> 使用", "點畫面上的道具")}</section>
     <h3>${zh ? "中打" : "英打"}的道具</h3><section class="items">${["rocket", "mush", "dog", "banana", "ink", "water", "caps"].filter(k => Core.kinds(zh).includes(k)).map(k => `<article>${ico(k)}<div><h4>${ITEMS[k].n}<small class="${HOW[k][0] === "幫自己" ? "me" : ""}">${HOW[k][0]}</small></h4><p>${HOW[k][1](zh)}</p></div></article>`).join("")}</section>
-    <ul><li>名次越後面，越容易拿到厲害的道具。</li><li>被打到以後，有 ${CFG.levels[CFG.lv].shield / 1000} 秒不會再被打到（寵物狗是 ${CFG.dogGap / 1000} 秒）。</li><li>用道具和被道具影響的時間，不算進打字速度。</li></ul></div>`;
+    <ul><li>名次越後面，越容易拿到厲害的道具。</li><li>被打到後有 ${CFG.levels[CFG.lv].shield / 1000} 秒保護（寵物狗是 ${CFG.dogGap / 1000} 秒）。</li><li>用道具和被道具影響的時間，不算進打字速度。</li></ul></div>`;
     b.querySelectorAll("[data-l]").forEach(x => x.onclick = () => { zh = !!x.dataset.l; draw(); });
     $(".go", b).onclick = close; $(".go", b).focus({preventScroll:true});
   };
