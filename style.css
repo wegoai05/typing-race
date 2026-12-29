@@ -332,3 +332,5 @@ kbd{font:700 15px var(--mono);background:#fff;color:var(--ink);border:2px solid 
 .wag{animation:wag .22s ease-in-out infinite alternate;transform-origin:103px 134px}@keyframes wag{0%{transform:rotate(-9deg)}to{transform:rotate(11deg)}}.touch .pup p{font-size:12px}
 @media(min-width:1000px){.guide .items{grid-template-columns:repeat(4,1fr)}.guide .items article{align-items:flex-start;gap:9px;padding:8px 10px}.guide .items svg{width:44px;height:44px}.guide .items p{font-size:14px}}
 @media(max-height:680px) and (min-width:1000px){.guide .items p{font-size:13px}.demo{font-size:18px;padding-block:20px 3px}.demo:not(:has(.b)){padding-block:3px}.steps article{gap:3px}.guide dl{gap:2px 10px;font-size:15px}.guide kbd{border-bottom-width:3px}}
+@media(max-width:480px){.touch .bar button{font-size:12px;padding:0 8px;min-height:34px}}
+@media(min-width:1000px){.guide .items article:nth-child(2){grid-column:span 2}}

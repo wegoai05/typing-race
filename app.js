@@ -42,8 +42,8 @@ function units(start) {
 }
 
 /* ---------- 玩法介紹：操作方式和每個道具。首頁、等待畫面、老師開房間都能打開 ---------- */
-const HOW = {rocket:["幫自己", () => "自動往前衝 5 秒，手可以休息。快到站時，從黃色的字接著打。"], mush:["幫自己", zh => `4 秒內狂按畫面上指定的鍵，衝過去還會撞倒同學。手機狂點${zh ? "畫面" : "按鍵"}就可以。`],
-  banana:["對付後面", () => "牛奶灑滿地，後面五個人滑倒，停下來一下。"], dog:["對付前後", () => "貴賓狗跑去前後各五名的畫面上，擋住一部分字，3 秒後離開。"], ink:["對付前面", () => "前面五個人的畫面蒙上白霧，字還是看得到。"], water:["對付前五名", () => "教官吹哨，前五名立正，暫時不能動。"], caps:["對付前面", () => "往前一個一個點三個人，紫色的單字要全部打大寫。"]};
+const HOW = {rocket:["幫自己", () => "自動往前衝 5 秒，手可以休息。快到站時，從黃色的字接著打。"], mush:["幫自己", zh => `4 秒內狂按畫面上指定的鍵，衝過去還會撞倒同學。手機狂點${zh ? "畫面" : "按鍵"}就可以。`, "對付身邊的人"],
+  banana:["對付後面", () => "牛奶灑滿地，後面五個人滑倒，停下來一下。"], dog:["對付前後", () => "貴賓狗跑去前後各五名那裡，坐在正在打的字上，3 秒後離開。"], ink:["對付前面", () => "前面五個人的畫面蒙上白霧，字還是看得到。"], water:["對付前五名", () => "教官吹哨，前五名立正，暫時不能動。"], caps:["對付前面", () => "前面十個人要打大寫單字。第一名就點後面十個。"]};
 function guide(zh) {
   const b = document.createElement("div"), back = document.activeElement; b.className = "dress guide"; b.setAttribute("role", "dialog"); b.setAttribute("aria-label", "玩法介紹");
   const step = (t, art, d, pc, ph) => `<article><div class="pic">${art}</div><h3>${t}</h3><p>${d}</p><dl><dt>電腦</dt><dd>${pc}</dd><dt>手機</dt><dd>${ph}</dd></dl></article>`;
@@ -53,8 +53,8 @@ function guide(zh) {
     <section class="steps">${step("起跑加速", `<div class="cd num"><i>3</i><i>2</i><i>1</i><i>跑！</i></div>`, "看到「跑！」的那一秒馬上按，開場就能衝出去。每場只能試一次，太早按就沒有了。", "按 <kbd>Enter</kbd>", zh ? "點一下畫面" : "點一下上面的跑道")}
     ${zh ? step("打字往前跑", word("我在操場跑步", 2), "照著黃色的字打。字選對就往前跑，不用等送出。選錯了就重選，或刪掉重打。", "切到注音，按 <kbd>↓</kbd> 選字", "點畫面叫出鍵盤，切到中文") : step("打字往前跑", word("run to school", 4), "照著黃色的字打，打對就往前跑。大寫字母打小寫也算對。", "切到英文輸入法", "用畫面上的按鍵")}
     ${step("拿道具、用道具", zh ? word("我在操場跑步", 2, 4) : word("run to school", 4, 9), `打到頭上有<svg class="bx" aria-label="問號道具箱"><use href="#box"/></svg>的字，就會拿到一個道具。最多存兩個，先拿到的先用，用掉後下一個會補上來。${zh ? "電腦選字時，第一次 Enter 是送出文字，再按一次才會用道具。" : ""}`, "按 <kbd>Enter</kbd> 使用", "點畫面上的道具")}</section>
-    <h3>${zh ? "中打" : "英打"}的道具</h3><section class="items">${["rocket", "mush", "dog", "banana", "ink", "water", "caps"].filter(k => Core.kinds(zh).includes(k)).map(k => `<article>${ico(k)}<div><h4>${ITEMS[k].n}<small class="${HOW[k][0] === "幫自己" ? "me" : ""}">${HOW[k][0]}</small></h4><p>${HOW[k][1](zh)}</p></div></article>`).join("")}</section>
-    <ul><li>名次越後面，越容易拿到厲害的道具。</li><li>被打到後有 ${CFG.levels[CFG.lv].shield / 1000} 秒保護（寵物狗是 ${CFG.dogGap / 1000} 秒）。</li><li>用道具和被道具影響的時間，不算進打字速度。</li></ul></div>`;
+    <h3>${zh ? "中打" : "英打"}的道具</h3><section class="items">${["rocket", "mush", "dog", "banana", "ink", "water", "caps"].filter(k => Core.kinds(zh).includes(k)).map(k => `<article>${ico(k)}<div><h4>${ITEMS[k].n}<small class="${HOW[k][0] === "幫自己" ? "me" : ""}">${HOW[k][0]}</small>${HOW[k][2] ? `<small>${HOW[k][2]}</small>` : ""}</h4><p>${HOW[k][1](zh)}</p></div></article>`).join("")}</section>
+    <ul><li>名次越後面，越容易拿到厲害的道具。</li><li>被打到後有 ${CFG.levels[CFG.lv].shield / 1000} 秒保護（寵物狗和點名 ${CFG.dogGap / 1000} 秒）。</li><li>用道具和被道具影響的時間，不算進打字速度。</li></ul></div>`;
     b.querySelectorAll("[data-l]").forEach(x => x.onclick = () => { zh = !!x.dataset.l; draw(); });
     $(".go", b).onclick = close; $(".go", b).focus({preventScroll:true});
   };
@@ -297,8 +297,9 @@ const ROWS = ["1234567890-", "qwertyuiop", "asdfghjkl;'", "zxcvbnm,./"];
 // 手機和平板：用遊戲自己的螢幕按鍵，不叫出系統鍵盤（系統鍵盤會自動改字，也會遮住畫面）
 const TOUCH = matchMedia("(pointer:coarse)").matches;
 const touchKeys = text => {
-  const extra = [...new Set(text.replace(/[A-Za-z0-9 ]/g, ""))].sort().slice(0, 12), k = (c, w = "") => `<i data-k="${esc(c)}" class="${w}">${esc(c)}</i>`, few = extra.length <= 4;
-  return `<div class="kb tk">${/\d/.test(text) ? `<div>${[..."1234567890"].map(c => k(c)).join("")}</div>` : ""}${few ? "" : `<div>${extra.map(c => k(c)).join("")}</div>`}<div>${[..."qwertyuiop"].map(c => k(c)).join("")}</div><div>${[..."asdfghjkl"].map(c => k(c)).join("")}</div><div><i class="wd" data-k="L">大寫</i>${[..."zxcvbnm"].map(c => k(c)).join("")}</div><div><i class="sp" data-k=" ">空白</i>${few ? extra.map(c => k(c)).join("") : ""}</div></div>`;
+  const extra = [...new Set(text.replace(/[A-Za-z0-9 ]/g, ""))].sort().slice(0, 12), k = (c, w = "") => `<i data-k="${esc(c)}" class="${w}">${esc(c)}</i>`, dig = [...new Set(text.replace(/\D/g, ""))].sort(), all = dig.length + extra.length <= 10;      // 數字和標點不多就併成一排，只放文章用得到的
+  if (all && dig.length) extra.unshift(...dig); const few = extra.length <= 4;
+  return `<div class="kb tk">${dig.length && !all ? `<div>${[..."1234567890"].map(c => k(c)).join("")}</div>` : ""}${few ? "" : `<div>${extra.map(c => k(c)).join("")}</div>`}<div>${[..."qwertyuiop"].map(c => k(c)).join("")}</div><div>${[..."asdfghjkl"].map(c => k(c)).join("")}</div><div><i class="wd" data-k="L">大寫</i>${[..."zxcvbnm"].map(c => k(c)).join("")}</div><div><i class="sp" data-k=" ">空白</i>${few ? extra.map(c => k(c)).join("") : ""}</div></div>`;
 };
 
 function playView(net, base, name, color, root, o) {
@@ -325,7 +326,7 @@ function playView(net, base, name, color, root, o) {
   function race() {
     R = st.zh ? new Zh.Han(st, old) : new Racer(st, old); comp = pend = null; zy = st.zy ? st.zy.split(" ") : []; sp = R.pos; spAt = 0; R.foe = {}; R.prey = {}; old = null; sent = ""; shown = {};
     if (board.r !== st.round) board = {l:[], ev:[]};
-    root.innerHTML = `<div class="play${TOUCH ? " touch" : ""}${st.zh ? " zh" : ""}${sys() ? " sys" : ""}"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>${speed(st.zh)}</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd"></button>${o.swap ? `<button id="sw">看投影畫面</button>` : ""}</div>
+    root.innerHTML = `<div class="play${TOUCH ? " touch" : ""}${st.zh ? " zh" : ""}${sys() ? " sys" : ""}"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>${speed(st.zh)}</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd"></button>${o.again ? `<button id="out">回首頁</button>` : ""}${o.swap ? `<button id="sw">看投影畫面</button>` : ""}</div>
     <div class="route"><div>${STOPS.map((s, i) => `<b style="left:${100 * i / (STOPS.length - 1)}%">${ico("stop" + i)}<span>${esc(s)}</span></b>`).join("")}<p></p></div></div>
     <div class="view"><canvas aria-hidden="true"></canvas><div class="tower"></div><div class="combo num" hidden></div><div class="held"></div><div class="flash" role="status" hidden></div><div class="prey" role="status" hidden></div><div class="guard" hidden>${ico("officer")}<b>嗶！</b></div></div>
     <div class="desk"><div class="paper"><div class="words" aria-label="${esc(st.text)}"></div><div class="cover" hidden></div></div>${st.zh ? `<div class="ime"><input id="ty" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="打字區" placeholder="用注音打在這裡，選對字就會往前跑"></div>` : ""}<div class="pup" hidden><p></p><svg aria-hidden="true"><use href="#pup"/></svg></div></div>
@@ -333,7 +334,7 @@ function playView(net, base, name, color, root, o) {
     <div class="count num" hidden></div><div class="after" hidden></div><div class="chalk" hidden>${ico("ink")}<div></div><b>${ITEMS.ink.hit}</b></div>
     ${st.zh ? "" : `<input id="ty" ${TOUCH ? `inputmode="none"` : ""} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="打字區">`}</div>`;
     if (!st.zh) { let h = "", i = 0; for (const w of st.text.split(/(?<= )/)) { h += "<w>"; for (const c of w) h += `<s class="${st.items && Core.boxAt(i + 1, R.len) ? "b" : ""}" data-i="${i++}">${esc(c)}</s>`; h += "</w>"; } $(".words", root).innerHTML = h; }
-    if (o.swap) $("#sw", root).onclick = o.swap;
+    if (o.swap) $("#sw", root).onclick = o.swap; if (o.again) $("#out", root).onclick = home;
     const ty = $("#ty", root), P = $(".play", root);
     ty.onpaste = ty.ondrop = e => e.preventDefault();
     if (st.zh) typeZh(ty, P); else {
@@ -480,15 +481,15 @@ function playView(net, base, name, color, root, o) {
     b.firstChild.firstChild.innerHTML = `${ico("teacher")}<h2>第 <span class="num">${rank()}</span> 名</h2><p>準時抵達電腦教室！</p><dl>${[["時間", mmss(R.t)], ["每分鐘", s.wpm + " 字"], ["正確率", s.acc + "%"], ["最長連對", R.best + " 字"]].map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("")}</dl>${[["最常打中你", most(R.foe)], ["你最常打中", most(R.prey)]].filter(x => x[1]).map(([k, v]) => `<p class="feud">${k}：<b>${esc(v[0])}</b>，${v[1]} 次</p>`).join("")}${R.got ? `<p class="feud">你的道具一共打中同學 <b>${R.got} 次</b></p>` : ""}`;
     b.lastChild.innerHTML = `<h3>${left ? `還有 ${left} 位同學在路上` : "全班都到了"}</h3><div class="live" style="--r:${Math.ceil(L.length / (L.length > 14 ? 2 : 1))}">${L.map((x, i) => { const p = ro[x[0]] || ["", "", 0]; return `<div class="${p[0] === me ? "me" : ""}"><b class="num">${i + 1}</b><span>${esc(p[1])}</span><i><u class="c${p[2] | 0}" style="width:${100 * x[1] / R.len}%"></u></i><em>${x[3] ? mmss(x[3]) : STOPS[at(x[1] / R.len)]}</em></div>`; }).join("")}</div>`;
   }
-  // 貴賓狗坐在文章上擋住後面的字，但一定讓出正在打的字和接下來幾個字；打到牠旁邊牠就換位置
+  // 貴賓狗跑到正在打的字上面坐下，擋住那個字和後面的字，坐到時間到才走
   function pup(now) {
-    const p = $(".pup", root), on = now < R.dogTo && !R.t; if (p.hidden !== on) { if (!on) return; } else { p.hidden = !on; if (!on) return; $("p", p).textContent = `${hitBy || "同學"}的貴賓狗`; p.style.left = "-30%"; p.offsetWidth; shown.px = -1; }
-    const W = $(".words", root), c = $(".n", W); if (!c) return; p.classList.toggle("bye", R.dogTo - now < 450);
-    const em = parseFloat(getComputedStyle(W).fontSize), gap = em * (st.zh ? 3.4 : 3), D = p.parentNode.getBoundingClientRect(), P = W.parentNode.getBoundingClientRect();
-    const w = Math.min(P.height * 1.1, (P.width - gap) / 2 - em, 210), h = w * 160 / 140, x = c.getBoundingClientRect().left - D.left, L = P.left - D.left, E = L + P.width - w;
-    p.style.width = w + "px"; p.style.top = P.bottom - D.top - h + "px";
-    if (shown.px >= 0 && (shown.px > x + gap || shown.px + w < x - em * .3)) return;
-    shown.px = E > x + gap ? Math.min(E, x + gap + em * 2) : Math.max(0, Math.min(L + em, x - w - em)); p.style.left = shown.px + "px";
+    const p = $(".pup", root), on = now < R.dogTo && !R.t; if (!on) { p.hidden = true; return; }
+    p.classList.toggle("bye", R.dogTo - now < 450); if (!p.hidden) return;
+    const c = $(".words .n", root); if (!c) return;
+    const D = $(".desk", root).getBoundingClientRect(), P = $(".paper", root).getBoundingClientRect(), V = $(".view", root).getBoundingClientRect(), x = c.getBoundingClientRect().left - D.left, L = P.left - D.left;
+    const w = Math.min(P.height * 2.2, 420, P.width * .64, (P.bottom - V.top - 26) * 140 / 160);
+    p.hidden = false; $("p", p).textContent = `${hitBy || "同學"}的貴賓狗`; p.style.width = w + "px"; p.style.top = P.bottom - D.top - w * 160 / 140 + "px";
+    p.style.left = "-40%"; p.offsetWidth; p.style.left = Math.max(L, Math.min(L + P.width - w, x - w * .3)) + "px";
   }
   const trim = W => { const end = W.scrollTop + W.clientHeight - 4; W.querySelectorAll("s.b").forEach(e => e.classList.toggle("far", e.offsetTop > end)); };      // 還沒捲到的那一行，先不要露出半個道具箱
   const hot30 = () => st.zh ? 10 : 30;

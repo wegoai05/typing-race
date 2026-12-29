@@ -4,20 +4,19 @@ const CFG = {
   // 干擾程度：dur 效果時間倍數，shield 被打中後多久不會再中，max 一場最多中幾次，atk 抽到攻擊道具的比重，aim 一次最多影響幾人（banana 往後，ink 和 caps 往前，water 是領先的幾名，dog 是前後各幾名）
   lv: 2,             // 現在用哪一種：0 多、1 中、2 少
   levels: [
-    {dur:1, shield:2000, max:99, atk:1, aim:{banana:5, ink:5, caps:3, water:5, dog:5}},        // 多
-    {dur:.8, shield:12000, max:6, atk:.7, aim:{banana:5, ink:5, caps:3, water:5, dog:5}},      // 中
-    {dur:.6, shield:15000, max:3, atk:.12, aim:{banana:5, ink:5, caps:3, water:5, dog:5}}      // 少
+    {dur:1, shield:2000, max:99, atk:1, aim:{banana:5, ink:5, caps:10, water:5, dog:5}},        // 多
+    {dur:.8, shield:12000, max:6, atk:.7, aim:{banana:5, ink:5, caps:10, water:5, dog:5}},      // 中
+    {dur:.6, shield:15000, max:3, atk:.12, aim:{banana:5, ink:5, caps:10, water:5, dog:5}}      // 少
   ],
   boxEvery: 50,                    // 每隔幾個字元一個道具箱
   refocus: 1000,                   // 道具結束後，最多給多久找回位置才繼續計算打字速度
   banana: 2000,      // 香蕉皮：暈眩時間
   water: 2500,       // 水球：暈眩時間
-  chain: 700,        // 班導點名：一個接一個，隔多久點下一個
   waterFly: 1200,    // 水球飛行時間
   waterCd: 12000,    // 全場兩顆水球之間至少隔多久
   ink: 4000,         // 粉筆灰：遮住畫面多久
   dog: 3000,         // 貴賓狗：擋住畫面多久，不隨干擾程度變短
-  dogGap: 2000,      // 貴賓狗只是擋住一部分字，比較溫和，所以上一個道具結束 2 秒後就能來，也不受一場最多中幾次的限制
+  dogGap: 2000,      // 貴賓狗和班導點名比較溫和，所以上一個道具結束 2 秒後就能中，也不受一場最多中幾次的限制
   capsMin: 4,        // 大寫：挑下一個至少幾個字母的單字
   capsMs: 4000,      // 大寫大約影響多久（用來計算無敵時間）
   rocketMs: 5000, rocketMin: 18, rocketMax: 40,   // 校車：自動衝刺多久、最少和最多前進幾個字元（依自己的速度算）
@@ -256,14 +255,12 @@ class Engine {
     // 從自己往外找最近的幾個人：牛奶往後灑，其他往前
     const i = R.indexOf(me), ahead = R.slice(0, i).reverse().filter(x => !x.t), behind = R.slice(i + 1);
     const side = kind === "banana" ? (behind.length || !this.st.demo ? behind : ahead) : ahead.length || !this.st.demo ? ahead : behind;      // 練習時，那個方向沒人就換另一邊
-    const near = level(this.st).aim.dog, can = L => L.filter(x => !x.t && x.on && (kind === "dog" ? !this.fx[x.id] || this.fx[x.id].to + CFG.dogGap < now : this.canHit(x, now)));
-    const T = kind === "dog" ? can(R.slice(Math.max(0, i - near), i).reverse().concat(R.slice(i + 1, i + 1 + near))) : can(side).slice(0, level(this.st).aim[kind]);
-    if (kind === "caps") T.forEach((x, n) => n ? this.pending.push({at:now + n * CFG.chain, hit:x.id, k:kind, by:me.n, o:id}) : this.strike(kind, x, now, me.n));
-    else T.forEach(x => this.strike(kind, x, now, me.n));
-    this.say(kind, me.n, (kind === "caps" ? T.slice(0, 1) : T).map(x => x.n), id);      // 班導一個一個點，點到誰才報誰
+    const soft = kind === "dog" || kind === "caps", near = level(this.st).aim.dog, can = L => L.filter(x => !x.t && x.on && (soft ? !this.fx[x.id] || this.fx[x.id].to + CFG.dogGap < now : this.canHit(x, now))), ten = level(this.st).aim.caps;
+    const T = kind === "dog" ? can(R.slice(Math.max(0, i - near), i).reverse().concat(R.slice(i + 1, i + 1 + near))) : kind === "caps" ? (L => L.length ? L : can(behind.slice(0, ten)))(can(ahead.slice(0, ten))) : can(side).slice(0, level(this.st).aim[kind]);
+    T.forEach(x => this.strike(kind, x, now, me.n));
+    this.say(kind, me.n, T.map(x => x.n), id);      // 班導點名：前面沒有人可以點，就點後面的，不讓道具落空
   }
   canHit(x, now) { return !(this.guard[x.id] > now) && (this.hits[x.id] || 0) < level(this.st).max; }
-  late(w, now) { const x = this.all().find(a => a.id === w.hit); if (x && !x.t && this.canHit(x, now)) { this.strike(w.k, x, now, w.by); this.say(w.k, w.by, [x.n], w.o); } }
   splash(w, now) {
     const R = this.ranked(), T = R.filter(x => !x.t && x.on).slice(0, 10).filter(x => x.id !== w.id && this.canHit(x, now)).slice(0, level(this.st).aim.water);   // 前五名若還在無敵，就輪到後面幾位
     T.forEach(x => this.strike("water", x, now, (R.find(y => y.id === w.id) || {n:""}).n)); this.say("water", (R.find(x => x.id === w.id) || {n:"?"}).n, T.map(x => x.n), w.id);
@@ -306,7 +303,7 @@ class Engine {
     if (!this.st || this.st.phase !== "race" || now < this.st.startAt) return;
     if (now < this.st.endAt) {
       this.stepBots(now, dt); this.ram(now);
-      const due = this.pending.filter(w => w.at <= now); this.pending = this.pending.filter(w => w.at > now); due.forEach(w => w.hit ? this.late(w, now) : this.splash(w, now));
+      const due = this.pending.filter(w => w.at <= now); this.pending = this.pending.filter(w => w.at > now); due.forEach(w => this.splash(w, now));
     }
     if (now - (this.pubAt || 0) > 900) this.publish(now);
     const A = this.all();
