@@ -164,14 +164,14 @@ function hostView(E, root, soloBtn, H) {
     const mn = $("#men", root); mn.value = mem("hname") || "老師"; const enter = () => { mn.value = mn.value.trim() || "老師"; H.join(mn.value); };
     $("#me", root).onchange = e => { e.target.checked ? enter() : H.leave(); chips(); };
     mn.onchange = () => { if (H.on) enter(); }; $("#mes", root).onclick = () => dress(() => { if (H.on) enter(); });
-    $("#bn", root).onchange = e => { E.setBots(+e.target.value); e.target.value = E.bots.length; };
+    $("#bn", root).onchange = e => { E.setBots(+e.target.value, STARS); e.target.value = E.bots.length; };
     $("#bye", root).onclick = async () => { E.close(); await E.net.set("rooms/" + E.code, null); mem("room", null); home(); };
     $("form", root).onsubmit = e => {
       e.preventDefault(); const v = $("#tx", root).value;
       Object.assign(opt, {zh, zlen:len, [zh ? "tz" : "tx"]:v, max:$("#lim", root).value, it:$("#it", root).checked, kb:$("#kb", root).checked, [zh ? "ownz" : "own"]:$("#own", root).value}); mem("opt", JSON.stringify(opt));
       const t = v === "own" ? {t:"自訂賽道", x:zh ? "" : cleanText(opt.own)} : texts(zh)[v], z = zh && (v === "own" ? {text:Zh.clean(opt.ownz)} : Zh.pick(t, len)), x = zh ? z.text : t.x;
       if (zh ? x.length < 10 || x.length > 400 : x.length < 50 || x.length > 1500) return toast(zh ? `文章要 10 到 400 個中文字，現在是 ${x.length} 個` : `文章要 50 到 1500 個英文字元，現在是 ${x.length} 個`);
-      if (+$("#bn", root).value !== E.bots.length) E.setBots(+$("#bn", root).value);
+      if (+$("#bn", root).value !== E.bots.length) E.setBots(+$("#bn", root).value, STARS);
       if (!E.all().length) return toast("還沒有人加入，也可以先加幾位電腦同學試跑");
       $("button.go", root).disabled = true;
       E.start({text:x, zh, gap:z?.gap, zy:z?.zy, title:t.no ? `${t.no} ${t.n}` : t.t, limit:+opt.max, items:opt.it, lv:CFG.lv, kb:opt.kb}).catch(fail);
