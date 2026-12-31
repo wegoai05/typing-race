@@ -255,11 +255,11 @@ const both = c => `${av(c)}<svg viewBox="${Skins.BOX}">${Scene.runner(c, "stand"
 /* ---------- 成績 ---------- */
 const AGAIN = `<button class="go" id="re">再練一次</button><button id="un">換單元</button><button id="hm">回首頁</button>`;      // 自己練習結束後可以按的
 const onAgain = (root, again) => { $("#re", root).onclick = again; $("#un", root).onclick = () => units(again); $("#hm", root).onclick = home; };
-function results(root, L, {E, me, soloBtn, again, zh}) {
+function results(root, L, {E, me, soloBtn, again, zh, exit}) {
   Sound.music(false); if (!me || again || E && !soloBtn) Sound.play("win", 3);
   const top = L.find(a => a.t), P = [L[1], L[0], L[2]].map(a => a ? `<div>${av(a.c)}<br>${esc(a.n)}<p><span class="num">${a.rank}</span>${a.wpm} ${speed(zh)}，正確率 ${a.acc}%</p></div>` : "<div></div>").join("");
   const mine = me && L.find(a => a.id === me);
-  root.innerHTML = `<div class="res"><div class="bar"><h2>${mine ? `你是第 ${mine.rank} 名，每分鐘 ${mine.wpm} 個字，正確率 ${mine.acc}%` : "比賽結果"}</h2>${E && !soloBtn ? `<button class="go" id="re">再來一場</button><button id="cp">複製成績</button>` : again ? AGAIN : `<b>等老師開始下一場</b>`}</div><div class="kerb"></div><div class="pod">${P}<aside>${ico("teacher")}<b>${esc(top ? THEME.say.win(top.n) : "上課鐘響了，下次早點到電腦教室！")}</b></aside></div>
+  root.innerHTML = `<div class="res"><div class="bar"><h2>${mine ? `你是第 ${mine.rank} 名，每分鐘 ${mine.wpm} 個字，正確率 ${mine.acc}%` : "比賽結果"}</h2>${E && !soloBtn ? `<button class="go" id="re">再來一場</button><button id="cp">複製成績</button>` : again ? AGAIN : `<b>等老師開始下一場</b>${exit ? `<button id="quit">退出房間</button>` : ""}`}</div><div class="kerb"></div><div class="pod">${P}<aside>${ico("teacher")}<b>${esc(top ? THEME.say.win(top.n) : "上課鐘響了，下次早點到電腦教室！")}</b></aside></div>
   <div class="sort" role="group" aria-label="排序"><button type="button" data-s="1">依座號</button><button type="button" data-s="">依名次</button></div><div class="list"></div></div>`;
   const seats = L.some(a => seat(a.n) < Infinity) && !again; let order = L;
   const list = on => {
@@ -273,7 +273,7 @@ function results(root, L, {E, me, soloBtn, again, zh}) {
     $("#re", root).onclick = () => E.lobby();
     $("#cp", root).onclick = () => { const s = `名次\t名字\t完成時間\t${speed(zh)}\t正確率\t完成度\n` + order.map(a => [a.rank, a.n, a.t ? mmss(a.t) : "", a.wpm, a.acc + "%", a.pct + "%"].join("\t")).join("\n");
       navigator.clipboard.writeText(s).then(() => toast("已複製，可以直接貼到 Excel 或 Google 試算表"), () => toast("瀏覽器不允許複製，請直接選取表格")); };
-  } else if (again) onAgain(root, again);
+  } else if (again) onAgain(root, again); else if (exit) $("#quit", root).onclick = exit;
 }
 
 /* ---------- 學生 ---------- */
@@ -287,7 +287,7 @@ async function join(net, code, name) {
   cleanup.push(net.live(async up => { if (up && !gone) { net.drop(mePath, rec(false)); net.set(mePath, rec(true)); } }));
   const quit = why => { if (gone) return; gone = true; net.undrop(mePath); home(); if (why) toast(why); };
   cleanup.push(() => { gone = true; net.undrop(mePath); });
-  playView(net, base, name, color, app, {old, quit, exit:() => { net.set(mePath, null); quit(); }});
+  playView(net, base, name, color, app, {old, quit, exit:() => { net.set(mePath, null); quit("你已經退出房間。輸入房號可以再進來"); }});
   let first = true; cleanup.push(net.sub(mePath, v => { if (v) first = false; else if (!first) quit("你已經離開房間，可以用新的名字再加入"); }));
 }
 
@@ -312,7 +312,7 @@ function playView(net, base, name, color, root, o) {
 
   const wear = () => { color = myLook(); net.set(`${base}/players/${me}`, {n:name, c:color, on:true}); net.drop(`${base}/players/${me}`, {n:name, c:color, on:false}); };      // 換造型，讓全班都看到
   function lobby() {
-    root.innerHTML = `<div class="wait"><h2>${esc(name)}，準備好了</h2><div class="mycar">${both(color)}</div><div class="wdr"></div><p id="many"></p><div class="try"></div><button id="how">玩法介紹</button><button class="txt" id="out">離開房間</button></div>`;
+    root.innerHTML = `<div class="wait"><section><h2>${esc(name)}，準備好了</h2><div class="mycar">${both(color)}</div><div class="wdr"></div><div class="try"></div><div class="acts"><button id="how">玩法介紹</button><button id="out">退出房間</button></div></section><section class="mates"><h3 id="many"></h3><p class="new" role="status"></p><div></div></section></div>`; seen = null;
     wardrobe($(".wdr", root), () => { wear(); $(".mycar", root).innerHTML = both(color); });
     $("#out", root).onclick = o.exit; $("#how", root).onclick = () => guide(st.zh); many(); ready();
   }
@@ -321,22 +321,32 @@ function playView(net, base, name, color, root, o) {
     t.innerHTML = st.zh ? `<p><b>這場是中打</b>，請把輸入法切到注音，等老師開始。</p><input id="tz" autocomplete="off" placeholder="先在這裡試打：早安"><p id="tzr"></p>` : `<p>${TOUCH ? "等老師開始。" : "把輸入法切到英文，手指放在 F 和 J 上，等老師開始。"}</p>`;
     if (st.zh) $("#tz", root).oninput = e => { const v = e.target.value; $("#tzr", root).textContent = /[\u4e00-\u9fff]/.test(v) ? "輸入法沒問題！" : /[a-z0-9]/i.test(v) ? "現在是英文，請切換到中文輸入法" : ""; };
   }
-  const many = () => { const p = $("#many", root); if (p) p.textContent = `房間裡有 ${ro.length} 位同學`; };
+  let seen = null;      // 等待畫面右邊的名單：照座號排，剛進來的人會亮一下
+  const many = () => {
+    const p = $("#many", root); if (!p) return; p.textContent = `已經進房間的同學：${ro.length} 位`;
+    const L = bySeat(ro.map(a => ({id:a[0], n:a[1], c:a[2], off:a[3] === 0}))), fresh = seen && ro.length ? L.filter(a => !seen.has(a.id) && a.id !== me) : [], gone = seen ? [...seen].filter(([id]) => !ro.some(a => a[0] === id)).map(x => x[1]) : [];
+    $(".mates div", root).innerHTML = L.map(a => { const m = seat(a.n) < Infinity && /^\s*(\S+)\s+(.+)$/.exec(a.n); return `<span class="${a.id === me ? "me" : ""}${a.off ? " off" : ""}${fresh.includes(a) ? " in" : ""}">${av(a.c, "")}<b class="num">${m ? esc(m[1]) : ""}</b><em>${esc(m ? m[2] : a.n)}</em>${a.off ? "<small>斷線</small>" : a.id === me ? "<small>你</small>" : ""}</span>`; }).join("");
+    if (fresh.length || gone.length) $(".mates .new", root).textContent = fresh.length ? `${fresh.slice(0, 2).map(a => a.n).join("、")}${fresh.length > 2 ? ` 等 ${fresh.length} 位` : ""} 進來了` : `${gone[0]} 離開了`;
+    if (ro.length) seen = new Map(L.map(a => [a.id, a.n]));
+  };
 
   function race() {
+    W8 = null; held = false;
     R = st.zh ? new Zh.Han(st, old) : new Racer(st, old); comp = pend = null; zy = st.zy ? st.zy.split(" ") : []; sp = R.pos; spAt = 0; R.foe = {}; R.prey = {}; old = null; sent = ""; shown = {};
     if (board.r !== st.round) board = {l:[], ev:[]};
-    root.innerHTML = `<div class="play${TOUCH ? " touch" : ""}${st.zh ? " zh" : ""}${sys() ? " sys" : ""}"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>${speed(st.zh)}</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd"></button>${o.again ? `<button id="out">回首頁</button>` : ""}${o.swap ? `<button id="sw">看投影畫面</button>` : ""}${o.end ? `<button id="end2">結束比賽</button>` : ""}</div>
+    root.innerHTML = `<div class="play${TOUCH ? " touch" : ""}${st.zh ? " zh" : ""}${sys() ? " sys" : ""}"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>${speed(st.zh)}</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd"></button>${o.again ? `<button id="out">回首頁</button>` : ""}${o.swap ? `<button id="sw">看投影畫面</button>` : ""}${o.end ? `<button id="end2">結束比賽</button>` : ""}${o.exit && !o.host ? `<button id="quit">退出房間</button>` : ""}</div>
     <div class="route"><div>${STOPS.map((s, i) => `<b style="left:${100 * i / (STOPS.length - 1)}%">${ico("stop" + i)}<span>${esc(s)}</span></b>`).join("")}<p></p></div></div>
     <div class="view"><canvas aria-hidden="true"></canvas><div class="tower"></div><div class="combo num" hidden></div><div class="held"></div><div class="flash" role="status" hidden></div><div class="prey" role="status" hidden></div><div class="guard" hidden>${ico("officer")}<b>嗶！</b></div></div>
     <div class="desk"><div class="paper"><div class="words" aria-label="${esc(st.text)}"></div><div class="cover" hidden></div></div>${st.zh ? `<div class="ime"><input id="ty" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="打字區" placeholder="用注音打在這裡，選對字就會往前跑"></div>` : ""}<div class="pup" hidden><p></p><svg aria-hidden="true"><use href="#pup"/></svg></div></div>
     <div class="under"><p class="msg" role="status"></p>${st.zh ? st.kb && !TOUCH && zy.length ? zhKeys() : "" : TOUCH ? touchKeys(st.text) : st.kb ? `<div class="kb" aria-hidden="true">${ROWS.map((r, i) => `<div>${i === 3 ? `<i class="wd" data-k="L">Shift</i>` : ""}${[...r].map(c => `<i data-k="${esc(c)}" class="${"fj".includes(c) ? "hm" : ""}">${esc(c)}</i>`).join("")}${i === 3 ? `<i class="wd" data-k="R">Shift</i>` : ""}</div>`).join("")}<div><i class="sp" data-k=" ">空白</i></div></div>` : ""}</div>
-    <div class="count num" hidden></div><div class="after" hidden></div><div class="chalk" hidden>${ico("ink")}<div></div><b>${ITEMS.ink.hit}</b></div>
+    <div class="count num" hidden></div><div class="after" hidden></div><div class="watch" hidden></div><div class="chalk" hidden>${ico("ink")}<div></div><b>${ITEMS.ink.hit}</b></div>
     ${st.zh ? "" : `<input id="ty" ${TOUCH ? `inputmode="none"` : ""} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="打字區">`}</div>`;
     if (!st.zh) { let h = "", i = 0; for (const w of st.text.split(/(?<= )/)) { h += "<w>"; for (const c of w) h += `<s class="${st.items && Core.boxAt(i + 1, R.len) ? "b" : ""}" data-i="${i++}">${esc(c)}</s>`; h += "</w>"; } $(".words", root).innerHTML = h; }
-    if (o.end) { const b = $("#end2", root); let sure; b.onclick = () => {      // 打字時容易誤點，所以要按兩次
-      if (b.classList.contains("sure")) { clearTimeout(sure); return o.end(); }
-      b.classList.add("sure"); b.textContent = "再按一次結束"; sure = setTimeout(() => { b.classList.remove("sure"); b.textContent = "結束比賽"; }, 3000); ty.focus({preventScroll:true}); }; }
+    const twice = (b, ask, now, f) => { const old = b.textContent; let sure; b.onclick = () => {      // 打字時容易誤點，所以要按兩次；跑完了就按一次
+      if (now() || b.classList.contains("sure")) { clearTimeout(sure); return f(); }
+      b.classList.add("sure"); b.textContent = ask; sure = setTimeout(() => { b.classList.remove("sure"); b.textContent = old; }, 3000); ty.focus({preventScroll:true}); }; };
+    if (o.end) twice($("#end2", root), "再按一次結束", () => false, o.end);
+    if (o.exit && !o.host) twice($("#quit", root), "再按一次退出", () => R.t, o.exit);
     if (o.swap) $("#sw", root).onclick = o.swap; if (o.again) $("#out", root).onclick = home;
     const ty = $("#ty", root), P = $(".play", root);
     ty.onpaste = ty.ondrop = e => e.preventDefault();
@@ -391,7 +401,7 @@ function playView(net, base, name, color, root, o) {
     if (sys()) {      // 手機：點畫面叫出系統鍵盤，畫面高度跟著鍵盤縮放
       const vv = window.visualViewport, fit = () => { if (!P.isConnected) return vv?.removeEventListener("resize", fit); if (vv) P.style.height = vv.height + "px"; scrollTo(0, 0); }; vv?.addEventListener("resize", fit);
       P.onpointerdown = e => { if (R.mash && !e.target.closest("button")) { e.preventDefault(); tap(e); } };
-      P.onclick = e => { if (e.target.closest("button") || R.mash) return; tap(e); if (document.activeElement !== ty) ty.focus({preventScroll:true}); };
+      P.onclick = e => { if (e.target.closest("button") || R.mash || R.t) return; tap(e); if (document.activeElement !== ty) ty.focus({preventScroll:true}); };
       ty.onfocus = ty.onblur = () => frame();
     }
   }
@@ -467,7 +477,7 @@ function playView(net, base, name, color, root, o) {
     $(".route p", root).innerHTML = L.map((x, i) => who(i)[0] === me ? "" : `<i class="c${who(i)[2] | 0}" style="left:${100 * x[1] / R.len}%"></i>`).join("") + `<i class="mine c${color | 0}" style="left:${100 * R.pos / R.len}%"><b>我</b></i>`;
     const cnt = STOPS.map(() => 0), here = at(R.pos / R.len); L.forEach(x => cnt[at(x[1] / R.len)]++);      // 每一站旁邊標出有幾位同學在這一段
     root.querySelectorAll(".route b[style]").forEach((b, i) => { b.className = i === here ? "here" : i < here ? "past" : ""; b.lastChild.textContent = STOPS[i] + (cnt[i] ? ` ${cnt[i]}人` : ""); });
-    if (!$(".after", root).hidden) after();
+    if (!$(".after", root).hidden) after(); if (W8) seen8();
     if (!n) { $(".tower", root).innerHTML = ""; return; }
     const near = ($(".view", root).clientHeight < 200 ? [k - 1, k, k + 1] : [k - 2, k - 1, k, k + 1, k + 2]).filter(i => i >= 0 && i < n);
     $(".tower", root).innerHTML = `<div class="who"><p>${k ? `前面 ${k} 人` : "你是第一名！"}</p>${near.map(i => `<div class="${i === k ? "me" : ""}"><b class="num">${i + 1}</b><span>${esc(who(i)[1])}</span><em>${i === k ? "" : L[i][3] ? "到了" : (d => i < k && d <= 0 ? "快超過了" : i > k && d > 0 ? "追上來了" : d > 0 ? `前 ${d} 字` : d < 0 ? `後 ${-d} 字` : "並排")(Math.round((L[i][1] - R.pos) / unit5()))}</em></div>`).join("")}<p>${n - 1 - k ? `後面 ${n - 1 - k} 人` : "後面沒有人了，衝啊！"}</p></div>`;
@@ -489,9 +499,39 @@ function playView(net, base, name, color, root, o) {
   const hits = L => L.forEach(n => { R.prey[n] = (R.prey[n] || 0) + 1; R.got = (R.got || 0) + 1; }), most = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
   function after() {
     const s = stats(R, R.t), L = board.l, left = L.filter(x => !x[3]).length, b = $(".after", root); b.hidden = false;
-    if (!b.firstChild) { b.innerHTML = `<section><div class="sum"></div>${o.again ? `<nav>${AGAIN}</nav>` : ""}</section><section></section>`; if (o.again) onAgain(b, o.again); }      // 按鈕只放一次，名次更新時才不會按到一半消失
+    if (!b.firstChild) { b.onpointerdown = e => { if (e.target.closest("[data-w]")) { held = true; addEventListener("pointerup", () => setTimeout(() => { held = false; }), {once:true}); addEventListener("pointercancel", () => { held = false; }, {once:true}); } };      // 手指還按著時先不重畫名單，才不會點不到
+      b.onclick = e => { const x = e.target.closest("[data-w]"); if (x) watch(x.dataset.w || next(rank() - 1, 1)); };
+      b.innerHTML = `<section><div class="sum"></div>${o.again ? `<nav>${AGAIN}</nav>` : ""}</section><section></section>`; if (o.again) onAgain(b, o.again); }      // 按鈕只放一次，名次更新時才不會按到一半消失
     b.firstChild.firstChild.innerHTML = `${ico("teacher")}<h2>第 <span class="num">${rank()}</span> 名</h2><p>準時抵達電腦教室！</p><dl>${[["時間", mmss(R.t)], ["每分鐘", s.wpm + " 字"], ["正確率", s.acc + "%"], ["最長連對", R.best + " 字"]].map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("")}</dl>${[["最常打中你", most(R.foe)], ["你最常打中", most(R.prey)]].filter(x => x[1]).map(([k, v]) => `<p class="feud">${k}：<b>${esc(v[0])}</b>，${v[1]} 次</p>`).join("")}${R.got ? `<p class="feud">你的道具一共打中同學 <b>${R.got} 次</b></p>` : ""}`;
-    b.lastChild.innerHTML = `<h3>${left ? `還有 ${left} 位同學在路上` : "全班都到了"}</h3><div class="live" style="--r:${Math.ceil(L.length / (L.length > 14 ? 2 : 1))}">${L.map((x, i) => { const p = ro[x[0]] || ["", "", 0]; return `<div class="${p[0] === me ? "me" : ""}"><b class="num">${i + 1}</b><span>${esc(p[1])}</span><i><u class="c${p[2] | 0}" style="width:${100 * x[1] / R.len}%"></u></i><em>${x[3] ? mmss(x[3]) : STOPS[at(x[1] / R.len)]}</em></div>`; }).join("")}</div>`;
+    if (held) return; b.lastChild.innerHTML = `<h3>${left ? `還有 ${left} 位同學在路上，點名字看他的畫面<button data-w="">看同學比賽</button>` : "全班都到了"}</h3><div class="live" style="--r:${Math.ceil(L.length / (L.length > 14 ? 2 : 1))}">${L.map((x, i) => { const p = ro[x[0]] || ["", "", 0]; return `<div class="${p[0] === me ? "me" : ""}"${x[3] || p[0] === me ? "" : ` data-w="${esc(p[0])}"`}><b class="num">${i + 1}</b><span>${esc(p[1])}</span><i><u class="c${p[2] | 0}" style="width:${100 * x[1] / R.len}%"></u></i><em>${x[3] ? mmss(x[3]) : STOPS[at(x[1] / R.len)]}</em></div>`; }).join("")}</div>`;
+  }
+  // 跑完以後看其他同學：不傳畫面，用全班都收得到的名次資料，在自己的電腦上重畫那位同學的賽道和文章進度
+  let W8 = null, held = false;
+  const row = id => { const i = ro.findIndex(a => a[0] === id); return board.l.findIndex(x => x[0] === i); };
+  const next = (from, step) => { const L = board.l, n = L.length; for (let j = 1; j <= n; j++) { const x = L[(from + step * j + n * j) % n], p = ro[x[0]]; if (p && !x[3] && p[0] !== me && p[0] !== W8?.id) return p[0]; } return ""; };      // 名次往前或往後，下一位還在跑的人
+  function unwatch() { W8 = null; const w = $(".watch", root); if (w) { w.hidden = true; w.innerHTML = ""; } }
+  function watch(id) {
+    const i = row(id), w = $(".watch", root); if (i < 0) return unwatch();
+    const p = ro[board.l[i][0]], G = new Set(st.gap || []);
+    w.innerHTML = `<div class="wb"><button data-g="-1">前一名</button><p>正在看<b class="num"></b>${av(p[2])}<span>${esc(p[1])}</span></p><button data-g="1">後一名</button><button class="go" data-g="0">回到我的成績</button></div><div class="view"><canvas aria-hidden="true"></canvas><p class="ws" hidden></p></div><div class="paper"><div class="words">${st.zh ? [...st.text].map((c, j) => `<s class="${G.has(j) ? "g" : ""}">${esc(c)}</s>`).join("") : st.text.split(/(?<= )/).map(x => `<w>${[...x].map(c => `<s>${esc(c)}</s>`).join("")}</w>`).join("")}</div></div><p class="wm"></p>`;
+    w.hidden = false; W8 = {id, sp:board.l[i][1], to:0, f:0, t:0, end:0, at:-1, S:new Scene($("canvas", w), st.zh ? {...st, unit:Zh.U, text:Array.from({length:R.len}, (_, i) => i % 5 === 3 ? " " : "x").join("")} : st, p[2])};
+    w.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { const g = +b.dataset.g; if (!g) return unwatch(); const n = next(row(W8.id), g); if (n) watch(n); else say2("沒有其他同學還在跑了"); });
+    seen8();
+  }
+  const say2 = s => { const m = $(".watch .wm", root); if (m) m.textContent = s; };
+  function seen8() {      // 收到新名次：更新這位同學的位置和狀態
+    const w = $(".watch", root), i = row(W8.id), L = board.l; if (i < 0) return unwatch();
+    const x = L[i], who = k => ro[L[k][0]] || ["", "", 0], at8 = Math.min(Math.floor(x[1] / unit5()), Math.floor(R.len / unit5())), left = Math.floor(R.len / unit5()) - at8; W8.to = x[1]; W8.f = x[2]; if (x[3] && !W8.end) W8.end = net.now();
+    $(".wb .num", w).textContent = `第 ${i + 1} 名`;
+    W8.S.rivals(L.map((y, k) => ({id:who(k)[0], name:who(k)[1], color:who(k)[2], pos:y[1], flag:y[2], rank:k + 1})).filter(y => y.id && y.id !== W8.id));
+    const s = x[3] ? "到電腦教室了！" : {1:"滑倒了！", 2:"被粉筆灰擋住視線", 3:"被班導點名", 4:"搭上校車！", 5:"吃了麵包，無敵衝刺！", 6:"被寵物狗擋住了"}[x[2]] || "", e = $(".ws", w); e.hidden = !s; e.textContent = s;
+    say2(x[3] ? `用了 ${mmss(x[3])}` : `經過${STOPS[at(x[1] / R.len)]}，還差 ${left} 個字`);
+    if (at8 !== W8.at) { W8.at = at8; const D = $(".words", w); D.querySelectorAll("s").forEach((el, j) => { el.classList.toggle("d", j < at8); el.classList.toggle("n", j === at8); }); const c = $(".n", D); if (c) { const y = c.offsetTop - 14, line = parseFloat(getComputedStyle(D).lineHeight); D.scrollTop = Math.max(0, Math.round(y / line - (D.clientHeight > line * 2.6 ? 1 : 0)) * line); } }
+  }
+  function paint8(t) {
+    const dt = Math.min(100, t - (W8.t || t)); W8.t = t; W8.sp += (W8.to - W8.sp) * (1 - Math.exp(-dt / 500));      // 名次大約每秒來一次，中間補成連續的跑步
+    W8.S.draw(t, {pos:W8.sp, auto:W8.f === 4, dash:false, mash:W8.f === 5, spin:W8.f === 1, hold:false, eligible:true, streak:0, run:W8.f !== 1 && !W8.end});
+    if (W8.end && net.now() > W8.end + 2500) { const n = next(row(W8.id), 1); n ? watch(n) : unwatch(); }      // 他到了，換看下一位
   }
   // 貴賓狗跑到正在打的字上面坐下，擋住那個字和後面的字，坐到時間到才走
   function pup(now) {
@@ -512,7 +552,7 @@ function playView(net, base, name, color, root, o) {
     if (st.zh) {      // 中打一次前進一個字，畫面上把它拉平，看起來才會一直在跑；拼注音的時候也會慢慢往前
       const syl = comp && !comp.dead ? Math.min(.8, tailOf(comp.str).length * .22) * Zh.U : 0, to = R.auto || R.mash ? R.pos : Math.min(R.len, R.pos + syl), dt = Math.min(100, t - (spAt || t)); spAt = t; sp += (to - sp) * (1 - Math.exp(-dt / 350));
     } else sp = R.pos;
-    scene.draw(t, {pos:sp, auto:!!R.auto && !R.auto.dash, dash:!!R.auto && !!R.auto.dash && now >= st.startAt, mash:!!R.mash, spin:wob, hold:!!R.next, eligible:true, streak:R.streak * (st.zh ? 3 : 1), run:now >= st.startAt && now < st.endAt && !R.t && !R.auto && now > R.freeze});
+    if (W8) paint8(t); else scene.draw(t, {pos:sp, auto:!!R.auto && !R.auto.dash, dash:!!R.auto && !!R.auto.dash && now >= st.startAt, mash:!!R.mash, spin:wob, hold:!!R.next, eligible:true, streak:R.streak * (st.zh ? 3 : 1), run:now >= st.startAt && now < st.endAt && !R.t && !R.auto && now > R.freeze});
     const kmh = Math.min(320, Math.round(scene.v * 36)); const going = now >= st.startAt && now < st.endAt && !R.t;
     if (shown.bus && !R.auto) Sound.play("brake"); shown.bus = !!R.auto && !R.auto.dash;
     Sound.motion(scene.v, !going || now < R.freeze ? "" : shown.bus ? "bus" : R.streak >= hot30() ? "skate" : "run"); Sound.music(now >= st.startAt, !R.t && R.pos > R.len * .8);      // 先到終點的人，音樂也繼續到全班比完
@@ -569,7 +609,7 @@ function playView(net, base, name, color, root, o) {
     const k = st.phase + st.round; if (k === ph && st.phase === "lobby") ready(); if (k === ph && st.phase !== "done") return; ph = k;
     if (st.phase === "race") { shut(); fxSeen = undefined; race(); return; }
     clearInterval(loop); cancelAnimationFrame(anim); Sound.motion(0, ""); Sound.music(false); if (st.phase === "lobby") { R = null; lobby(); }
-    else if (res && !o.host) { results(root, res, {me, E:o.E, soloBtn:o.swap, again:o.again, zh:st.zh}); }
+    else if (res && !o.host) { results(root, res, {me, E:o.E, soloBtn:o.swap, again:o.again, zh:st.zh, exit:o.exit}); }
   };
   cleanup.push(() => { clearInterval(loop); cancelAnimationFrame(anim); Sound.motion(0, ""); Sound.music(false); },
     net.sub(base + "/state", v => { if (!v) { if (st) o.quit("老師已經關閉房間"); return; } st = v; if (v.phase !== "done") res = null; show(); }),

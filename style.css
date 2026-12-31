@@ -341,3 +341,32 @@ kbd{font:700 15px var(--mono);background:#fff;color:var(--ink);border:2px solid 
 .big.txt{font-size:min(17vw,30vh);color:#fff;-webkit-text-stroke-width:.06em}.big.txt.go{color:var(--y)}
 .count.txt{-webkit-text-stroke-width:8px}.touch .count.txt{-webkit-text-stroke-width:6px}
 .play .bar #end2.sure{background:#d5281f;border-color:#fff;color:#fff}
+/* 等待畫面：左邊是自己，右邊是已經進房間的同學 */
+.wait{grid-template-columns:minmax(0,400px) minmax(0,760px);justify-content:center;gap:36px;align-items:center}
+.wait>section{display:grid;justify-items:center;gap:14px;min-width:0}.wait .acts{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.wait .mates{align-self:center;align-content:start;justify-items:start;gap:4px;width:100%;min-height:min(420px,70vh);max-height:calc(100vh - 48px);overflow:auto;background:linear-gradient(160deg,#1c3f77,#3f6596);color:#fff;border-radius:16px;padding:16px 18px;text-align:left}
+.mates h3{margin:0;font-size:22px}.mates .new{margin:0;min-height:1.5em;color:var(--y);font-weight:700}
+.mates>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:5px 8px;width:100%}
+.mates span{display:flex;align-items:center;gap:6px;min-width:0;height:31px;padding:0 8px 0 4px;border-radius:8px;background:#0d1c3a66;font-weight:700;font-size:16px}
+.mates svg{width:25px;height:25px;flex:none}.mates .num{color:var(--y);font-size:20px}.mates .num:empty{display:none}.mates em{font-style:normal;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mates small{flex:none;font-size:12px}
+.mates .me{background:var(--y);color:#14264a}.mates .me .num{color:#d5281f}.mates .off{opacity:.5}.mates .in{animation:matein 1.6s both}
+@keyframes matein{from{background:#ffcb05;color:#14264a;transform:scale(.7)}25%{transform:none}70%{background:#ffcb05;color:#14264a}}
+.play .bar #quit.sure{background:#d5281f;border-color:#fff;color:#fff}
+@media(max-width:900px){.wait{grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}.wait .mates{max-height:none;min-height:0}.mates>div{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
+@media(prefers-reduced-motion:reduce){.mates .in{animation:none}}
+/* 跑完以後看其他同學 */
+.after h3 button{margin-left:12px;min-height:38px;padding:2px 14px;font-size:16px}.live [data-w]{cursor:pointer}.live [data-w]:hover{background:#dbe7ff}.live [data-w] span{text-decoration:underline;text-underline-offset:3px}
+.watch{position:absolute;inset:54px 0 0;z-index:9;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;background:linear-gradient(#14264a,#234c40);color:#fff}.watch[hidden]{display:none}
+.wb{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 20px;flex-wrap:wrap}.wb p{margin:0;display:flex;align-items:center;gap:8px;font-weight:700;font-size:20px;min-width:0}.wb p span{max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wb p .num{color:var(--y);font-size:28px;margin:0}.wb p svg{width:38px;height:38px}.wb .go{margin-left:18px}
+.watch .paper{margin:10px clamp(8px,6vw,120px) 0}.watch .wm{margin:0;padding:8px;text-align:center;font-weight:700;font-size:20px}
+.watch .ws{position:absolute;left:50%;top:14px;transform:translateX(-50%);margin:0;padding:6px 22px;border-radius:99px;background:#14264ae6;border:3px solid var(--y);font-weight:900;font-size:24px;white-space:nowrap}
+@media(max-height:700px) and (pointer:fine){.watch{top:44px}}
+.touch .watch{top:44px}.touch .wb{gap:6px;padding:6px 8px;justify-content:space-between}.touch .wb p{order:-1;flex:1 0 100%;justify-content:center;font-size:17px}.touch .wb .go{margin:0}.touch .wb button{min-height:38px;padding:2px 12px;font-size:15px}.touch .watch .wm{font-size:16px;padding:6px}
+@media(max-height:480px) and (pointer:coarse){.touch .watch{top:36px}.touch .wb p{order:0;flex:1}.touch .wb p svg{width:28px;height:28px}}
+.wb button:not(.go){background:#ffffff1a;color:#fff;border:2px solid #ffffff80}
+.wait{grid-template-columns:minmax(0,430px) minmax(0,740px);gap:28px}.wait>section{gap:12px}.wait .cols{gap:6px}.wait .try p{margin:4px 0}
+@media(max-height:700px) and (min-width:901px){.wait{padding-block:10px}.wait>section{gap:8px}}
+@media(max-width:900px){.wait{grid-template-columns:minmax(0,1fr)}}
+.wait .cols button{width:36px;min-height:36px}.wait .cols{gap:7px;flex-wrap:nowrap}
+@media(max-width:700px){.wait{padding:14px 14px 24px;gap:14px}.wait h2{font-size:22px;margin:0}.wait .mycar{height:84px;padding:6px 22px}.wait .skins{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.wait .skins svg{height:34px}.wait .skins button{min-height:0;padding:4px 2px;font-size:12px}.wait .cols{gap:5px}.wait .cols button{width:30px;min-height:30px}.mates>div{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}}
+@media(max-width:480px) and (min-height:481px){.touch .watch{top:82px}}

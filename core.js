@@ -175,7 +175,7 @@ function makeBots(n, taken = 0) {
 class Engine {
   constructor(net, code) {
     this.net = net; this.base = "rooms/" + code; this.code = code;
-    this.players = {}; this.prog = {}; this.used = {}; this.bots = []; this.fx = {}; this.guard = {}; this.hits = {}; this.bumped = {}; this.was = null; this.ev = [];
+    this.players = {}; this.left = {}; this.prog = {}; this.used = {}; this.bots = []; this.fx = {}; this.guard = {}; this.hits = {}; this.bumped = {}; this.was = null; this.ev = [];
     this.st = null; this.waterAt = 0; this.seq = 0; this.pending = []; this.onchange = () => {}; this.unsubs = [];
   }
   async open(st) {
@@ -192,7 +192,10 @@ class Engine {
     } else { this.st = st; }
     this.last = this.net.now();
     this.unsubs = [
-      this.net.sub(b + "/players", v => { this.players = v || {}; this.roster(); this.onchange(); }),
+      this.net.sub(b + "/players", v => {
+        const old = this.players, r = this.st.round, race = this.st.phase === "race"; this.players = v || {};
+        if (race) for (const id in old) { const p = this.prog[id]; if (!this.players[id] && p && p.r === r && p.t) this.left[id] = old[id]; }      // 跑完才退出的人，成績要留著
+        this.roster(); if (race && this.bs) this.publish(this.net.now()); this.onchange(); }),
       this.net.sub(b + "/progress", v => { this.prog = v || {}; }),
       this.net.sub(b + "/use", v => {
         for (const id in v || {}) { const u = v[id], key = u.r + ":" + u.n; if (this.used[id] !== key) { this.used[id] = key; if (u.r === this.st.round && this.st.phase === "race" && this.net.now() - u.at < 8000) this.fire(id, u.k === "ink" && u.n % 1 ? "dog" : u.k); } }
@@ -214,29 +217,29 @@ class Engine {
     this.roster(); this.onchange();
   }
   all() {
-    const r = this.st.round, L = [];
-    for (const id in this.players) {
-      const a = this.players[id], q = this.prog[id], p = q && q.r === r ? q : {p:0, k:0, e:0, s:0, t:0};
+    const r = this.st.round, L = [], P = {...this.players}; for (const id in this.left) P[id] ||= {...this.left[id], on:false};
+    for (const id in P) {
+      const a = P[id], q = this.prog[id], p = q && q.r === r ? q : {p:0, k:0, e:0, s:0, t:0};
       L.push({id, n:String(a.n), c:+a.c || 0, on:a.on !== false, p:Math.min(p.p, size(this.st)), k:p.k, e:p.e, s:p.s, t:p.t});
     }
     return L.concat(this.bots.map(b => ({id:b.id, n:b.n, c:b.c, on:true, bot:true, p:Math.floor(b.p || 0), k:Math.floor(b.k || 0), e:Math.floor(b.e || 0), s:b.s || 0, t:b.t || 0})));
   }
   ranked() { return this.all().sort((a, b) => a.t && b.t ? a.t - b.t : a.t ? -1 : b.t ? 1 : b.p - a.p); }
   roster() {
-    const s = JSON.stringify(this.all().map(a => [a.id, a.n, a.c]));
+    const s = JSON.stringify(this.all().map(a => a.on || this.left[a.id] ? [a.id, a.n, a.c] : [a.id, a.n, a.c, 0]));
     if (s !== this.rs) { this.rs = s; this.ids = JSON.parse(s).map(a => a[0]); this.net.set(this.base + "/roster", s); }
   }
   async setState(patch) { this.st = {...this.st, ...patch}; await this.net.set(this.base + "/state", this.st); this.onchange(); }
   async start(o) {                       // o: text, title, limit(秒), items, lv(干擾程度), kb
     const now = this.net.now();
-    this.bots.forEach(b => this.reset(b)); this.fx = {}; this.guard = {}; this.hits = {}; this.bumped = {}; this.was = null; this.ev = []; this.pending = []; this.waterAt = now + 5000 + 10000; this.results = null; this.bs = "";
+    this.bots.forEach(b => this.reset(b)); this.fx = {}; this.guard = {}; this.hits = {}; this.bumped = {}; this.left = {}; this.was = null; this.ev = []; this.pending = []; this.waterAt = now + 5000 + 10000; this.results = null; this.bs = "";
     await this.net.set(this.base + "/results", null);
     await this.net.set(this.base + "/progress", null);
     await this.net.set(this.base + "/fx", null);
     await this.setState({phase:"race", round:this.st.round + 1, text:o.text, title:o.title, items:o.items, demo:!!o.demo, lv:o.lv, zh:!!o.zh, gap:o.gap || [], zy:o.zy || "", shield:CFG.levels[o.lv].shield, kb:o.kb, startAt:now + 5000, endAt:now + 5000 + o.limit * 1000});
     this.last = now; this.publish(now);
   }
-  lobby() { return this.setState({phase:"lobby"}); }
+  lobby() { this.left = {}; this.roster(); return this.setState({phase:"lobby"}); }
   kick(id) { this.net.set(this.base + "/players/" + id, null); this.net.set(this.base + "/progress/" + id, null); }
   say(k, from, to, o) { this.ev.push({i:++this.seq, k, o, f:from, t:to, at:Math.round(this.net.now())}); this.ev = this.ev.slice(-6); }
   strike(kind, who, now, by = "") {
