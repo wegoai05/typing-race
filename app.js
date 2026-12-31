@@ -331,7 +331,7 @@ function playView(net, base, name, color, root, o) {
   };
 
   function race() {
-    W8 = null; held = false;
+    W8 = null; held = false; hist = new Map();
     R = st.zh ? new Zh.Han(st, old) : new Racer(st, old); comp = pend = null; zy = st.zy ? st.zy.split(" ") : []; sp = R.pos; spAt = 0; R.foe = {}; R.prey = {}; old = null; sent = ""; shown = {};
     if (board.r !== st.round) board = {l:[], ev:[]};
     root.innerHTML = `<div class="play${TOUCH ? " touch" : ""}${st.zh ? " zh" : ""}${sys() ? " sys" : ""}"><div class="bar"><div>第<span class="num rk"></span><span id="of"></span></div><div class="spd"><span class="num" id="kmh">0</span>km/h<i><u id="gauge"></u></i></div><div><span class="num" id="wpm"></span>${speed(st.zh)}</div><div>正確率<span class="num" id="acc"></span></div><div>剩下<span class="num" id="ck"></span></div><button id="snd"></button>${o.again ? `<button id="out">回首頁</button>` : ""}${o.swap ? `<button id="sw">看投影畫面</button>` : ""}${o.end ? `<button id="end2">結束比賽</button>` : ""}${o.exit && !o.host ? `<button id="quit">退出房間</button>` : ""}</div>
@@ -506,7 +506,10 @@ function playView(net, base, name, color, root, o) {
     if (held) return; b.lastChild.innerHTML = `<h3>${left ? `還有 ${left} 位同學在路上，點名字看他的畫面<button data-w="">看同學比賽</button>` : "全班都到了"}</h3><div class="live" style="--r:${Math.ceil(L.length / (L.length > 14 ? 2 : 1))}">${L.map((x, i) => { const p = ro[x[0]] || ["", "", 0]; return `<div class="${p[0] === me ? "me" : ""}"${x[3] || p[0] === me ? "" : ` data-w="${esc(p[0])}"`}><b class="num">${i + 1}</b><span>${esc(p[1])}</span><i><u class="c${p[2] | 0}" style="width:${100 * x[1] / R.len}%"></u></i><em>${x[3] ? mmss(x[3]) : STOPS[at(x[1] / R.len)]}</em></div>`; }).join("")}</div>`;
   }
   // 跑完以後看其他同學：不傳畫面，用全班都收得到的名次資料，在自己的電腦上重畫那位同學的賽道和文章進度
-  let W8 = null, held = false;
+  let W8 = null, held = false, hist = new Map();
+  // 記住每個人最近 4 秒的位置，換到誰都馬上知道他正用多快的速度在跑，不用等下一次名次
+  function note() { const now = performance.now(); for (const x of board.l) { const id = ro[x[0]]?.[0]; if (!id) continue; const h = hist.get(id) || []; h.push([now, x[1], x[2]]); while (h.length > 2 && now - h[0][0] > 4200) h.shift(); hist.set(id, h); } }
+  const pace = id => { const h = hist.get(id) || []; let d = 0, s = 0; for (let i = 1; i < h.length; i++) { const a = h[i - 1], b = h[i], ms = b[0] - a[0], up = b[1] - a[1]; if (a[2] === 1 || b[2] === 1 || up < 0 || up > 18 * ms / 1000 + 6) continue; d += up; s += ms; } return s ? Math.min(12, d * 1000 / s) : 0; };      // 滑倒和搭校車的那幾秒不算
   const row = id => { const i = ro.findIndex(a => a[0] === id); return board.l.findIndex(x => x[0] === i); };
   const next = (from, step) => { const L = board.l, n = L.length; for (let j = 1; j <= n; j++) { const x = L[(from + step * j + n * j) % n], p = ro[x[0]]; if (p && !x[3] && p[0] !== me && p[0] !== W8?.id) return p[0]; } return ""; };      // 名次往前或往後，下一位還在跑的人
   function unwatch() { W8 = null; const w = $(".watch", root); if (w) { w.hidden = true; w.innerHTML = ""; } }
@@ -514,22 +517,30 @@ function playView(net, base, name, color, root, o) {
     const i = row(id), w = $(".watch", root); if (i < 0) return unwatch();
     const p = ro[board.l[i][0]], G = new Set(st.gap || []);
     w.innerHTML = `<div class="wb"><button data-g="-1">前一名</button><p>正在看<b class="num"></b>${av(p[2])}<span>${esc(p[1])}</span></p><button data-g="1">後一名</button><button class="go" data-g="0">回到我的成績</button></div><div class="view"><canvas aria-hidden="true"></canvas><p class="ws" hidden></p></div><div class="paper"><div class="words">${st.zh ? [...st.text].map((c, j) => `<s class="${G.has(j) ? "g" : ""}">${esc(c)}</s>`).join("") : st.text.split(/(?<= )/).map(x => `<w>${[...x].map(c => `<s>${esc(c)}</s>`).join("")}</w>`).join("")}</div></div><p class="wm"></p>`;
-    w.hidden = false; W8 = {id, sp:board.l[i][1], to:0, f:0, t:0, end:0, at:-1, S:new Scene($("canvas", w), st.zh ? {...st, unit:Zh.U, text:Array.from({length:R.len}, (_, i) => i % 5 === 3 ? " " : "x").join("")} : st, p[2])};
+    w.hidden = false; W8 = {id, sp:0, v:pace(id), to:0, f:0, t:0, end:0, at:-1, S:new Scene($("canvas", w), st.zh ? {...st, unit:Zh.U, text:Array.from({length:R.len}, (_, i) => i % 5 === 3 ? " " : "x").join("")} : st, p[2])};
     w.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { const g = +b.dataset.g; if (!g) return unwatch(); const n = next(row(W8.id), g); if (n) watch(n); else say2("沒有其他同學還在跑了"); });
-    seen8();
+    W8.sp = Math.max(0, board.l[i][1] - W8.v * .5); const S = W8.S; S.on = true; S.vel = S.v = board.l[i][2] === 1 ? 0 : W8.v; S.pos = Math.max(0, W8.sp - S.v * 8.5 / 18);      // 一打開就已經在跑
+    seen8(); for (const c of S.cars.values()) { c.v = pace(c.id); c.sp = c.v; }
   }
   const say2 = s => { const m = $(".watch .wm", root); if (m) m.textContent = s; };
   function seen8() {      // 收到新名次：更新這位同學的位置和狀態
     const w = $(".watch", root), i = row(W8.id), L = board.l; if (i < 0) return unwatch();
-    const x = L[i], who = k => ro[L[k][0]] || ["", "", 0], at8 = Math.min(Math.floor(x[1] / unit5()), Math.floor(R.len / unit5())), left = Math.floor(R.len / unit5()) - at8; W8.to = x[1]; W8.f = x[2]; if (x[3] && !W8.end) W8.end = net.now();
+    const x = L[i], who = k => ro[L[k][0]] || ["", "", 0]; W8.to = x[1]; W8.v = pace(W8.id); W8.fin = x[3]; W8.f = x[2]; if (x[3] && !W8.end) W8.end = net.now();
     $(".wb .num", w).textContent = `第 ${i + 1} 名`;
     W8.S.rivals(L.map((y, k) => ({id:who(k)[0], name:who(k)[1], color:who(k)[2], pos:y[1], flag:y[2], rank:k + 1})).filter(y => y.id && y.id !== W8.id));
     const s = x[3] ? "到電腦教室了！" : {1:"滑倒了！", 2:"被粉筆灰擋住視線", 3:"被班導點名", 4:"搭上校車！", 5:"吃了麵包，無敵衝刺！", 6:"被寵物狗擋住了"}[x[2]] || "", e = $(".ws", w); e.hidden = !s; e.textContent = s;
-    say2(x[3] ? `用了 ${mmss(x[3])}` : `經過${STOPS[at(x[1] / R.len)]}，還差 ${left} 個字`);
-    if (at8 !== W8.at) { W8.at = at8; const D = $(".words", w); D.querySelectorAll("s").forEach((el, j) => { el.classList.toggle("d", j < at8); el.classList.toggle("n", j === at8); }); const c = $(".n", D); if (c) { const y = c.offsetTop - 14, line = parseFloat(getComputedStyle(D).lineHeight); D.scrollTop = Math.max(0, Math.round(y / line - (D.clientHeight > line * 2.6 ? 1 : 0)) * line); } }
+    words8(true);
+  }
+  function words8(force) {      // 文章跟著他的腳步一個字一個字往前
+    const w = $(".watch", root), n = Math.floor(R.len / unit5()), at8 = W8.fin ? n : Math.min(n, Math.floor(W8.sp / unit5() + .02)); if (at8 === W8.at && !force) return;
+    say2(W8.fin ? `用了 ${mmss(W8.fin)}` : `經過${STOPS[at(Math.min(1, W8.sp / R.len))]}，還差 ${n - at8} 個字`); if (at8 === W8.at) return;
+    W8.at = at8; const D = $(".words", w); D.querySelectorAll("s").forEach((el, j) => { el.classList.toggle("d", j < at8); el.classList.toggle("n", j === at8); });
+    const c = $(".n", D); if (c) { const y = c.offsetTop - 14, line = parseFloat(getComputedStyle(D).lineHeight); D.scrollTop = Math.max(0, Math.round(y / line - (D.clientHeight > line * 2.6 ? 1 : 0)) * line); }
   }
   function paint8(t) {
-    const dt = Math.min(100, t - (W8.t || t)); W8.t = t; W8.sp += (W8.to - W8.sp) * (1 - Math.exp(-dt / 500));      // 名次大約每秒來一次，中間補成連續的跑步
+    const dt = Math.min(100, t - (W8.t || t)); W8.t = t; const off = W8.to - W8.sp, stop = W8.f === 1 || W8.end;      // 名次大約每秒來一次：平常照他的速度一直跑，再慢慢修正誤差，才不會跑一下停一下
+    W8.sp = Math.min(R.len, Math.max(W8.sp, W8.sp + (stop || off > 12 ? off * (1 - Math.exp(-dt / 400)) : Math.max(0, W8.v + Math.max(-W8.v * .6, off * .5)) * dt / 1000))); if (off < -W8.v * 1.6 - unit5()) W8.sp = Math.min(W8.sp, W8.to + W8.v * 1.6 + unit5());
+    words8();
     W8.S.draw(t, {pos:W8.sp, auto:W8.f === 4, dash:false, mash:W8.f === 5, spin:W8.f === 1, hold:false, eligible:true, streak:0, run:W8.f !== 1 && !W8.end});
     if (W8.end && net.now() > W8.end + 2500) { const n = next(row(W8.id), 1); n ? watch(n) : unwatch(); }      // 他到了，換看下一位
   }
@@ -614,7 +625,7 @@ function playView(net, base, name, color, root, o) {
   cleanup.push(() => { clearInterval(loop); cancelAnimationFrame(anim); Sound.motion(0, ""); Sound.music(false); },
     net.sub(base + "/state", v => { if (!v) { if (st) o.quit("老師已經關閉房間"); return; } st = v; if (v.phase !== "done") res = null; show(); }),
     net.sub(base + "/roster", v => { ro = parse(v) || []; many(); mini(); }),
-    net.sub(base + "/board", v => { const b = parse(v); if (b && (!st || b.r === st.round)) { board = b; mini(); } }),
+    net.sub(base + "/board", v => { const b = parse(v); if (b && (!st || b.r === st.round)) { board = b; note(); mini(); } }),
     net.sub(base + "/results", v => { res = parse(v); if (res && st?.phase === "done") show(); }),
     net.sub(`${base}/fx/${me}`, v => { const isNew = v && v.i !== fxSeen; if (v) fxSeen = v.i; if (v) hitBy = v.b || ""; if (isNew && R && v.r === st.round && net.now() - +v.i.split("-")[1] < 6000) { if (R.hit(v.k, net.now())) { if (hitBy) R.foe[hitBy] = (R.foe[hitBy] || 0) + 1; Sound.play("hit_" + v.k); if (v.k === "caps") flash(ico(v.k) + `<div><b class="who2">${esc(hitBy || "同學")}</b> 對你用了「${IT("caps").n}」<br>${st.zh ? "紫色的詞要多寫一遍" : "紫色的單字要全部打大寫"}</div>`, 3000); } push(true); frame(); } }));
 }
